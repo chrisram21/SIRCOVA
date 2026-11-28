@@ -69,7 +69,7 @@ Del equipo:
 
 1. Llevar las preguntas 1 a 6 a la DDRISS y tomar las decisiones A a D.
 2. Hacer las altas de catálogo que se decidan, desde las pantallas, y pasar las respuestas a `columnas-5c-2026.json`: quitar los `por_confirmar` y agregar las columnas pendientes.
-3. Seguir con el paso 3 (unión) con los mismos Excel. Los pasos 4 a 6 (importador, pruebas y `LEEME.md`) no dependen de los Excel y se pueden adelantar.
+3. Seguir con el paso 3 (unión) con los mismos Excel. Los pasos 4 a 6 (importador, pruebas y `README.md`) no dependen de los Excel y se pueden adelantar.
 
 **Relación con HU-14:** la importación de la población (HU-14) se queda pendiente y va en su propio spec, dentro del sistema. No comparte código con este.
 
@@ -83,7 +83,7 @@ Del equipo:
 - `backend/scripts/historico/columnas-5c-2026.json` (nuevo): la correspondencia de cada columna del 5C de 2026.
 - `backend/scripts/historico/importar.mjs` (nuevo): el importador, que por omisión solo revisa y con `--escribir` guarda.
 - `backend/scripts/historico/importador.js` (nuevo): la validación y la escritura, separadas de la línea de comandos para poder probarlas.
-- `backend/scripts/historico/LEEME.md` (nuevo): cómo se generan los archivos, cómo se corre el importador y en qué orden.
+- `backend/scripts/historico/README.md` (nuevo): cómo se generan los archivos, cómo se corre el importador y en qué orden.
 - `.gitignore`: la carpeta `backend/scripts/historico/datos/`.
 - La acción `IMPORTAR_HISTORICO` en `ACCIONES` (`auditoria.service.js`) y su etiqueta en `frontend/src/paginas/auditoria/auditoria.js`.
 - Pruebas: `backend/tests/historico.test.js` (nuevo).
@@ -273,7 +273,7 @@ backend/
 ├── db/01_modelo_relacional_mysql.sql              ← importacion_historica y produccion_historica
 ├── db/15_produccion_historica_mysql.sql           ← nuevo, idempotente
 ├── scripts/historico/
-│   ├── LEEME.md                                   ← nuevo
+│   ├── README.md                                  ← nuevo
 │   ├── columnas-5c-2026.json                      ← nuevo
 │   ├── importador.js                              ← nuevo: revisar y escribir
 │   ├── importar.mjs                               ← nuevo: línea de comandos
@@ -309,7 +309,7 @@ docs/base-de-datos/CONTEXTO BD.md                  ← v0.13
    - si la inserción falla a mitad de camino, no queda ni la importación ni sus filas.
 
    Comprobación: la prueba pasa.
-6. **Documentación.** `LEEME.md` con el orden (correr el `15`, generar los archivos, revisar, importar) y el aviso de que el importador escribe en la base del `.env`. Notas en `backend/src/modulos/produccion/CLAUDE.md` y `backend/CLAUDE.md`. `datos/` en `.gitignore`.
+6. **Documentación.** `README.md` con el orden (correr el `15`, generar los archivos, revisar, importar) y el aviso de que el importador escribe en la base del `.env`. Notas en `backend/src/modulos/produccion/CLAUDE.md` y `backend/CLAUDE.md`. `datos/` en `.gitignore`.
 7. **Carga en la base de prueba (Aiven), con autorización en cada paso:**
    - correr `importar.mjs` sin `--escribir` y revisar el resumen con el equipo;
    - para los meses que choquen con reportes de prueba, Claude prepara el SQL de limpieza de esos reportes y de las filas que dependen de ellos, lo muestra y solo lo corre si el equipo lo autoriza;
@@ -358,7 +358,7 @@ docs/base-de-datos/CONTEXTO BD.md                  ← v0.13
 
 | Riesgo | Mitigación |
 |---|---|
-| El importador escribe en la base equivocada (el `.env` apunta a producción o a prueba) | Imprime el servidor y la base antes de nada. Sin `--escribir` no escribe, y `LEEME.md` lo advierte. |
+| El importador escribe en la base equivocada (el `.env` apunta a producción o a prueba) | Imprime el servidor y la base antes de nada. Sin `--escribir` no escribe, y `README.md` lo advierte. |
 | Una columna mal asignada mete dosis en la vacuna o el grupo equivocado | El equipo revisa la correspondencia en el paso 2 y los totales se cuadran por SQL contra los Excel en el paso 7. |
 | Los datos de los Excel tienen errores (Excel 3 igual al Excel 1, meses futuros, la celda «Año» con 2025) | El informe de incongruencias los lista y el equipo decide con la DDRISS antes de importar. |
 | Las altas de catálogo dependen de que la DDRISS confirme códigos y grupos | La unión se detiene en las columnas sin correspondencia: no se importan a medias sin que se note. |
