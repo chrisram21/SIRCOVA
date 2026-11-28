@@ -41,3 +41,4 @@ tags: ["spec", "modulo/catalogos", "origen/historia"]
 - [[SPEC 32]] — Reglas de validación por DDRISS, con versiones y activación · *Implementado*
 - [[SPEC 43]] — Configurar indicadores por DDRISS, con versiones y activación · *Implementado*
 - [[SPEC 59]] — Catálogo de redes de municipios · *Implementado*
+- [[SPEC 81]] — Importar la producción histórica de los Excel del 5C · *Aprobado*

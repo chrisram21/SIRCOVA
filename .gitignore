@@ -162,3 +162,6 @@ vite.config.ts.timestamp-*
 .obsidian/*
 !.obsidian/app.json
 !.obsidian/graph.json
+
+# Producción histórica (SPEC 81): datos reales de la DDRISS, la guía de la unión y los archivos generados
+backend/scripts/historico/datos/
