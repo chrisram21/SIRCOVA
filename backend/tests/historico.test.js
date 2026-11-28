@@ -1,6 +1,6 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import pool from '../src/config/mysql.js';
-import { FORMATO, revisarArchivo } from '../scripts/historico/importador.js';
+import { FORMATO, huellaDe, importarArchivo, revisarArchivo } from '../scripts/historico/importador.js';
 
 // SPEC 81: el importador de la producción histórica. Las pruebas usan el año 2019 de DDRISS_SM, que no tiene
 // reportes ni histórico, y archivos chicos armados aquí.
@@ -150,5 +150,130 @@ describe('revisión del archivo histórico (SPEC 81)', () => {
     expect(resumen.errores).toEqual([
       { mes: conReportes.mes, fila: null, motivo: expect.stringMatching(/ya tiene \d+ reporte\(s\) de la DDRISS/) },
     ]);
+  });
+});
+
+describe('escritura del archivo histórico (SPEC 81)', () => {
+  const AUTOR = 'vitest-spec81';
+
+  async function limpiar() {
+    const condicion = `ddriss_id = (SELECT id FROM ddriss WHERE codigo = 'DDRISS_SM') AND anio = ${ANIO}`;
+    await pool.query(`DELETE FROM produccion_historica WHERE ${condicion}`);
+    await pool.query(`DELETE FROM importacion_historica WHERE ${condicion}`);
+  }
+
+  const importar = (datos, opciones = {}) => {
+    const texto = JSON.stringify(datos);
+    return importarArchivo(datos, { archivo: 'prueba.json', huella: huellaDe(texto), autor: AUTOR, hoy: HOY, ...opciones });
+  };
+
+  async function filasGuardadas() {
+    const [filas] = await pool.query(
+      `SELECT ph.importacion_id AS importacionId, ph.mes, ph.tipo, m.codigo_ine AS municipio, v.codigo AS vacuna,
+              d.codigo AS dosis, ph.clave_combinacion AS clave, ph.cantidad
+         FROM produccion_historica ph
+         JOIN municipio m ON m.id = ph.municipio_id
+         JOIN vacuna v ON v.id = ph.vacuna_id
+         JOIN dosis d ON d.id = ph.dosis_id
+         JOIN ddriss dd ON dd.id = ph.ddriss_id
+        WHERE dd.codigo = 'DDRISS_SM' AND ph.anio = ?
+        ORDER BY ph.mes, ph.tipo, ph.cantidad`,
+      [ANIO],
+    );
+    return filas;
+  }
+
+  async function importaciones() {
+    const [filas] = await pool.query(
+      `SELECT ih.id FROM importacion_historica ih JOIN ddriss d ON d.id = ih.ddriss_id
+        WHERE d.codigo = 'DDRISS_SM' AND ih.anio = ?`,
+      [ANIO],
+    );
+    return filas;
+  }
+
+  async function bitacoraDe(importacionId) {
+    const [[fila]] = await pool.query(
+      `SELECT usuario_id AS usuarioId, modulo, accion, valores_anteriores AS anteriores, valores_nuevos AS nuevos
+         FROM bitacora WHERE entidad = 'importacion_historica' AND entidad_id = ?`,
+      [String(importacionId)],
+    );
+    return fila;
+  }
+
+  beforeEach(limpiar);
+  afterAll(limpiar);
+
+  it('una carga crea la importación, sus filas sin las cantidades en 0 y su fila en la bitácora', async () => {
+    const datos = archivo([
+      { mes: 1, filas: [fila(), fila({ tipo: 'TOTAL', municipio: '9999', cantidad: 4 }), fila({ dosis: 'D2', cantidad: 0 })] },
+      { mes: 2, filas: [fila({ vacuna: 'VPH', dosis: 'D1', dimensiones: { sexo: 'F', grupo_edad: '10_14' }, cantidad: 6 })] },
+    ]);
+    const resultado = await importar(datos);
+
+    expect(resultado.errores).toEqual([]);
+    expect(resultado.importacionId).toEqual(expect.any(Number));
+    const [[importacion]] = await pool.query(
+      'SELECT meses, archivo, huella, origen, totales, ejecutada_por AS autor FROM importacion_historica WHERE id = ?',
+      [resultado.importacionId],
+    );
+    expect(importacion).toMatchObject({
+      meses: [1, 2], archivo: 'prueba.json', huella: huellaDe(JSON.stringify(datos)), origen: datos.origen, autor: AUTOR,
+    });
+    expect(importacion.totales['1'].PROPIA).toEqual({ filas: 1, dosis: 10 });
+
+    expect(await filasGuardadas()).toEqual([
+      { importacionId: resultado.importacionId, mes: 1, tipo: 'PROPIA', municipio: '1201', vacuna: 'HEXA', dosis: 'D1', clave: 'grupo_edad=MENOR_1', cantidad: 10 },
+      { importacionId: resultado.importacionId, mes: 1, tipo: 'TOTAL', municipio: '9999', vacuna: 'HEXA', dosis: 'D1', clave: 'grupo_edad=MENOR_1', cantidad: 4 },
+      { importacionId: resultado.importacionId, mes: 2, tipo: 'PROPIA', municipio: '1201', vacuna: 'VPH', dosis: 'D1', clave: 'grupo_edad=10_14|sexo=F', cantidad: 6 },
+    ]);
+
+    const bitacora = await bitacoraDe(resultado.importacionId);
+    expect(bitacora).toMatchObject({ usuarioId: null, modulo: 'SISTEMA', accion: 'IMPORTAR_HISTORICO', anteriores: null });
+    expect(bitacora.nuevos).toMatchObject({ ddriss: 'DDRISS_SM', anio: ANIO, meses: [1, 2], archivo: 'prueba.json', autor: AUTOR });
+    expect(bitacora.nuevos.totales['2'].PROPIA).toEqual({ filas: 1, dosis: 6 });
+  });
+
+  it('una segunda carga del mismo mes reemplaza sus filas, deja los otros meses y guarda los totales de antes', async () => {
+    await importar(archivo([{ mes: 1, filas: [fila()] }, { mes: 2, filas: [fila({ cantidad: 20 })] }]));
+    const segunda = await importar(archivo([{ mes: 1, filas: [fila({ cantidad: 3 }), fila({ dosis: 'D2', cantidad: 2 })] }]));
+
+    expect(segunda.errores).toEqual([]);
+    expect(segunda.meses[0].reemplaza.PROPIA).toEqual({ filas: 1, dosis: 10 });
+    const filas = await filasGuardadas();
+    expect(filas.map((f) => [f.mes, f.dosis, f.cantidad])).toEqual([[1, 'D2', 2], [1, 'D1', 3], [2, 'D1', 20]]);
+    expect(filas.filter((f) => f.mes === 1).every((f) => f.importacionId === segunda.importacionId)).toBe(true);
+    expect(await importaciones()).toHaveLength(2);
+
+    const bitacora = await bitacoraDe(segunda.importacionId);
+    expect(bitacora.anteriores.totales['1'].PROPIA).toEqual({ filas: 1, dosis: 10 });
+    expect(bitacora.nuevos.totales['1'].PROPIA).toEqual({ filas: 2, dosis: 5 });
+  });
+
+  it('un archivo con un error no escribe nada', async () => {
+    const resultado = await importar(conFilas([fila(), fila({ tipo: 'ATRIBUIDA', municipio: '9999' })]));
+
+    expect(resultado.importacionId).toBeNull();
+    expect(resultado.errores).toHaveLength(1);
+    expect(await importaciones()).toEqual([]);
+    expect(await filasGuardadas()).toEqual([]);
+  });
+
+  it('si la inserción falla a mitad de camino, no queda ni la importación ni sus filas', async () => {
+    await importar(archivo([{ mes: 1, filas: [fila({ cantidad: 9 })] }]));
+    const antes = await importaciones();
+    let lotes = 0;
+    const trasLote = () => {
+      lotes += 1;
+      if (lotes === 2) throw new Error('falla de prueba');
+    };
+
+    await expect(importar(
+      archivo([{ mes: 1, filas: [fila(), fila({ dosis: 'D2' })] }, { mes: 2, filas: [fila()] }]),
+      { tamanoLote: 1, trasLote },
+    )).rejects.toThrow('falla de prueba');
+
+    expect(await importaciones()).toEqual(antes);
+    expect((await filasGuardadas()).map((f) => [f.mes, f.cantidad])).toEqual([[1, 9]]);
   });
 });

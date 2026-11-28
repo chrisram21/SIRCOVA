@@ -9,7 +9,7 @@ process.loadEnvFile(path.resolve(import.meta.dirname, '..', '..', '.env'));
 const { default: entorno } = await import('../../src/config/entorno.js');
 const { default: pool } = await import('../../src/config/mysql.js');
 const { cliente } = await import('../../src/config/mongodb.js');
-const { revisarArchivo, TIPOS } = await import('./importador.js');
+const { huellaDe, importarArchivo, revisarArchivo, TIPOS } = await import('./importador.js');
 
 const MAXIMO_ERRORES_IMPRESOS = 200;
 const num = (n) => n.toLocaleString('es-GT');
@@ -37,18 +37,15 @@ async function principal() {
     console.error('El autor puede tener hasta 100 caracteres.');
     return 1;
   }
-  if (values.escribir) {
-    console.error('La escritura (--escribir) todavía no está disponible.');
-    return 1;
-  }
-
   console.log(`MySQL:   ${entorno.mysql.host} · base ${entorno.mysql.baseDatos}`);
   console.log(`MongoDB: ${servidorMongo(entorno.mongo.uri)} · base ${entorno.mongo.baseDatos}`);
-  console.log(`Archivo: ${values.archivo} · autor ${autor} · modo: solo revisión\n`);
+  console.log(`Archivo: ${values.archivo} · autor ${autor} · modo: ${values.escribir ? 'escritura' : 'solo revisión'}\n`);
 
+  let texto;
   let datos;
   try {
-    datos = JSON.parse(fs.readFileSync(values.archivo, 'utf8'));
+    texto = fs.readFileSync(values.archivo, 'utf8');
+    datos = JSON.parse(texto);
   } catch (err) {
     console.error(`No se pudo leer el archivo: ${err.message}`);
     return 1;
@@ -63,8 +60,17 @@ async function principal() {
 
   const { errores } = resumen;
   if (errores.length === 0) {
-    console.log('\nSin errores. Nada se escribió.');
-    return 0;
+    if (!values.escribir) {
+      console.log('\nSin errores. Nada se escribió.');
+      return 0;
+    }
+    // importarArchivo revisa otra vez dentro de la transacción: un reporte creado en el medio también la detiene.
+    const guardado = await importarArchivo(datos, { archivo: path.basename(values.archivo), huella: huellaDe(texto), autor });
+    if (guardado.importacionId) {
+      console.log(`\nGuardado: importación ${guardado.importacionId}, ${num(guardado.filas.length)} filas.`);
+      return 0;
+    }
+    errores.push(...guardado.errores);
   }
   console.log(`\n${num(errores.length)} error(es). Nada se escribió:`);
   for (const e of errores.slice(0, MAXIMO_ERRORES_IMPRESOS)) {

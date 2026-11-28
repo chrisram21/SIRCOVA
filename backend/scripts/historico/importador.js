@@ -1,6 +1,8 @@
-import pool from '../../src/config/mysql.js';
+import { createHash } from 'node:crypto';
+import pool, { enTransaccion } from '../../src/config/mysql.js';
 import { obtenerDb } from '../../src/config/mongodb.js';
 import { claveCombinacion } from '../../src/modulos/produccion/celdas.service.js';
+import { ACCIONES, MODULOS, registrarBitacora } from '../../src/modulos/auditoria/auditoria.service.js';
 
 export const FORMATO = 'SIRCOVA_HISTORICO_1';
 export const TIPOS = ['PROPIA', 'TOTAL', 'ATRIBUIDA'];
@@ -205,4 +207,70 @@ export async function revisarArchivo(datos, { conexion = pool, hoy = new Date() 
   }
   for (const m of resumen.meses) m.reemplaza = guardados.get(m.mes) ?? null;
   return resumen;
+}
+
+const TAMANO_LOTE = 1000;
+
+export const huellaDe = (texto) => createHash('sha256').update(texto).digest('hex');
+
+class ErrorDeRevision extends Error {
+  constructor(resumen) {
+    super('El archivo tiene errores.');
+    this.resumen = resumen;
+  }
+}
+
+const totalesPorMes = (meses, campo) => Object.fromEntries(meses.filter((m) => m[campo]).map((m) => [m.mes, m[campo]]));
+
+// Revisa de nuevo y guarda en una sola transacción. Con un error no escribe nada y devuelve el resumen con
+// importacionId null. `trasLote` solo lo usan las pruebas, para hacer fallar la carga a mitad de camino.
+export async function importarArchivo(datos, { archivo, huella, autor, hoy = new Date(), tamanoLote = TAMANO_LOTE, trasLote } = {}) {
+  try {
+    return await enTransaccion(async (conexion) => {
+      // Primera consulta de la transacción: con REPEATABLE READ, lo que se lee después ya ve las cargas anteriores.
+      await conexion.query('SELECT id FROM ddriss WHERE codigo = ? FOR UPDATE', [datos?.ddriss ?? null]);
+      const resumen = await revisarArchivo(datos, { conexion, hoy });
+      if (resumen.errores.length > 0) throw new ErrorDeRevision(resumen);
+
+      const { id: ddrissId, codigo } = resumen.ddriss;
+      const meses = resumen.meses.map((m) => m.mes);
+      const totales = totalesPorMes(resumen.meses, 'totales');
+      const [{ insertId: importacionId }] = await conexion.query(
+        `INSERT INTO importacion_historica (ddriss_id, anio, meses, archivo, huella, origen, totales, ejecutada_por)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        [ddrissId, resumen.anio, JSON.stringify(meses), archivo, huella, JSON.stringify(datos.origen), JSON.stringify(totales), autor],
+      );
+
+      for (const mes of meses) {
+        await conexion.query('DELETE FROM produccion_historica WHERE ddriss_id = ? AND anio = ? AND mes = ?', [ddrissId, resumen.anio, mes]);
+        const filas = resumen.filas
+          .filter((f) => f.mes === mes)
+          .map((f) => [importacionId, ddrissId, resumen.anio, mes, f.municipioId, f.tipo, f.vacunaId, f.dosisId, f.claveCombinacion, f.cantidad]);
+        for (let i = 0; i < filas.length; i += tamanoLote) {
+          await conexion.query(
+            `INSERT INTO produccion_historica
+               (importacion_id, ddriss_id, anio, mes, municipio_id, tipo, vacuna_id, dosis_id, clave_combinacion, cantidad)
+             VALUES ?`,
+            [filas.slice(i, i + tamanoLote)],
+          );
+          await trasLote?.();
+        }
+      }
+
+      const anteriores = totalesPorMes(resumen.meses, 'reemplaza');
+      await registrarBitacora(conexion, {
+        usuarioId: null,
+        modulo: MODULOS.SISTEMA,
+        accion: ACCIONES.IMPORTAR_HISTORICO,
+        entidad: 'importacion_historica',
+        entidadId: importacionId,
+        valoresAnteriores: Object.keys(anteriores).length > 0 ? { totales: anteriores } : null,
+        valoresNuevos: { ddriss: codigo, anio: resumen.anio, meses, archivo, huella, autor, totales },
+      });
+      return { ...resumen, importacionId };
+    });
+  } catch (err) {
+    if (err instanceof ErrorDeRevision) return { ...err.resumen, importacionId: null };
+    throw err;
+  }
 }
