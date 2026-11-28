@@ -43,6 +43,7 @@ export const ETIQUETAS_ACCION = {
   APLICAR_RECTIFICACION: 'Rectificación aplicada',
   RECHAZAR_RECTIFICACION: 'Rectificación rechazada',
   CALCULAR_INDICADORES: 'Cálculo de indicadores',
+  IMPORTAR_HISTORICO: 'Importación histórica',
   // Solo en la semilla (03).
   CERRAR_PERIODO: 'Cierre de periodo',
   AUTORIZAR: 'Autorización',
@@ -60,6 +61,7 @@ export const ETIQUETAS_ENTIDAD = {
   empleado: 'Empleado',
   esquemas_captura: 'Esquema de captura',
   establecimiento: 'Establecimiento',
+  importacion_historica: 'Importación histórica',
   informe: 'Informe',
   periodo: 'Periodo',
   permiso: 'Permiso',
