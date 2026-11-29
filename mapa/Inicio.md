@@ -6,7 +6,7 @@ tags: ["inicio"]
 
 > [!info] Nota generada por `scripts/mapa-obsidian.mjs`: no la edites a mano, se reescribe.
 
-81 specs · 58 de 64 historias con spec · 1 Aprobado · 80 Implementado
+81 specs · 58 de 64 historias con spec · 81 Implementado
 
 Primera vez aquí: [[Cómo usar el mapa]].
 

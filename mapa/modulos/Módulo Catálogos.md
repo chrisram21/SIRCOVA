@@ -17,4 +17,4 @@ Carpeta: `specs/catalogos/` · 8 specs · [[Inicio]]
 - [[SPEC 17]] — Registro de la población objetivo · *Implementado* · [[HU-13]]
 - [[SPEC 59]] — Catálogo de redes de municipios · *Implementado* · Retroalimentación
 - [[SPEC 77]] — Ajuste HU-08 Registrar municipios en Territorio · *Implementado* · Ajuste de una HU
-- [[SPEC 82]] — Importar la población desde Excel · *Aprobado* · [[HU-14]]
+- [[SPEC 82]] — Importar la población desde Excel · *Implementado* · [[HU-14]]

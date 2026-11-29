@@ -2,7 +2,7 @@
 numero: 82
 titulo: "Importar la población desde Excel"
 modulo: "Catálogos"
-estado: "Aprobado"
+estado: "Implementado"
 origen: "Historia de usuario"
 historias: ["[[HU-14]]"]
 archivo: "specs/catalogos/82-hu-14-importar-poblacion-desde-excel.md"
@@ -15,7 +15,7 @@ tags: ["spec", "modulo/catalogos", "origen/historia"]
 
 - **Spec completo:** [[specs/catalogos/82-hu-14-importar-poblacion-desde-excel|abrir el spec]]
 - **Módulo:** [[Módulo Catálogos]]
-- **Estado:** Aprobado
+- **Estado:** Implementado
 - **Origen:** Historia de usuario
 - **Historia:** [[HU-14]] Importar la población desde Excel
 - **Texto del encabezado:** HU-14

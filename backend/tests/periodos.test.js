@@ -119,9 +119,10 @@ describe('GET /periodos', () => {
     expect(res.body.map((p) => [p.mes, p.estado, p.fechaLimiteEnvio])).toEqual(
       enLaBase.map((f) => [f.mes, f.estado, f.fecha_limite]),
     );
-    // La semilla cierra de enero a agosto y deja noviembre y diciembre sin abrir.
+    // La semilla cierra de enero a agosto; los meses siguientes se abren con el tiempo, así que solo se pide que
+    // un mes sin abrir en la DDRISS salga sin estado ni fecha límite.
     expect(res.body.slice(0, 8).every((p) => p.estado === 'CERRADO')).toBe(true);
-    expect(res.body.slice(10).every((p) => p.estado === null && p.fechaLimiteEnvio === null)).toBe(true);
+    for (const periodo of res.body.filter((p) => p.estado === null)) expect(periodo.fechaLimiteEnvio).toBeNull();
     for (const periodo of res.body) {
       if (periodo.estado === 'CERRADO') expect(periodo.cerradoEn, `mes ${periodo.mes}`).toMatch(/^\d{4}-\d{2}-\d{2}T/);
       else expect(periodo.cerradoEn, `mes ${periodo.mes}`).toBeNull();

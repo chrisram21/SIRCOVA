@@ -1,6 +1,6 @@
 # SPEC 82 — Importar la población desde Excel
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Historia:** HU-14
 > **Origen:** historia
 > **Depende de:** SPEC 05, SPEC 13, SPEC 16, SPEC 17 y SPEC 18
