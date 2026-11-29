@@ -1,7 +1,7 @@
 import pool, { enTransaccion } from '../../config/mysql.js';
 import { ErrorApi } from '../../middlewares/errores.js';
 import { filtroAlcance } from '../auth/alcance.service.js';
-import { registrarBitacora, diferencias, MODULOS, ACCIONES } from '../auditoria/auditoria.service.js';
+import { registrarBitacoras, diferencias, MODULOS, ACCIONES } from '../auditoria/auditoria.service.js';
 import { MENSAJES, validarCantidadPoblacion, validarFuentePoblacion } from '../../validaciones/campos.js';
 import { entradaInvalida, revisarCampos, revisarParametros } from './catalogos.service.js';
 
@@ -104,6 +104,87 @@ function leerCuerpo(cuerpo) {
   return { cantidades, fuente: fuente.valor };
 }
 
+// Crea o corrige la población de un año, en lote, para el PUT de un municipio y la importación del Excel (SPEC 82):
+// los grupos que no vienen no cambian y nunca se borra una fila. `cantidadesPorMunicipio`: Map de municipio_id →
+// [{ codigo, cantidad }]. `fuente` undefined conserva la de las filas existentes. Va dentro de la transacción.
+export async function escribirPoblacion(conexion, datos) {
+  const { anio, cantidadesPorMunicipio, fuente, grupoPorCodigo, usuario, contexto } = datos;
+  const municipioIds = [...cantidadesPorMunicipio.keys()];
+  const conteo = { creados: 0, actualizados: 0, sinCambios: 0 };
+  if (municipioIds.length === 0) return conteo;
+
+  // Primera consulta de la transacción: un guardado simultáneo espera y después ve las filas nuevas.
+  const [existentes] = await conexion.query(
+    `SELECT po.id, po.municipio_id, cp.codigo, po.cantidad, po.fuente
+       FROM poblacion_objetivo po
+       JOIN clasificacion_poblacion cp ON cp.id = po.clasificacion_poblacion_id
+      WHERE po.anio = ? AND po.municipio_id IN (?)
+      FOR UPDATE`,
+    [anio, municipioIds],
+  );
+  const existentePorClave = new Map(existentes.map((fila) => [`${fila.municipio_id}|${fila.codigo}`, fila]));
+
+  const nuevas = [];
+  const cambiadas = [];
+  for (const [municipioId, cantidades] of cantidadesPorMunicipio) {
+    for (const { codigo, cantidad } of cantidades) {
+      const existente = existentePorClave.get(`${municipioId}|${codigo}`);
+      if (!existente) {
+        nuevas.push({ municipioId, codigo, cantidad, fuente: fuente ?? null });
+        continue;
+      }
+      const antes = { cantidad: existente.cantidad, fuente: existente.fuente };
+      const despues = { cantidad, fuente: fuente === undefined ? existente.fuente : fuente };
+      const cambios = diferencias(antes, despues);
+      if (cambios) cambiadas.push({ municipioId, codigo, ...despues, id: existente.id, cambios });
+      else conteo.sinCambios += 1;
+    }
+  }
+  const aEscribir = [...nuevas, ...cambiadas];
+  if (aEscribir.length === 0) return conteo;
+
+  await conexion.query(
+    `INSERT INTO poblacion_objetivo
+       (municipio_id, anio, clasificacion_poblacion_id, cantidad, fuente, registrado_por)
+     VALUES ? AS nueva
+     ON DUPLICATE KEY UPDATE cantidad = nueva.cantidad, fuente = nueva.fuente, registrado_por = nueva.registrado_por`,
+    [aEscribir.map((f) => [f.municipioId, anio, grupoPorCodigo.get(f.codigo).id, f.cantidad, f.fuente, usuario.id])],
+  );
+
+  const bitacora = cambiadas.map((f) => ({
+    ...contexto,
+    modulo: MODULOS.CONFIGURACION,
+    accion: ACCIONES.ACTUALIZAR,
+    entidad: 'poblacion_objetivo',
+    entidadId: f.id,
+    valoresAnteriores: f.cambios.anteriores,
+    valoresNuevos: f.cambios.nuevos,
+  }));
+  if (nuevas.length > 0) {
+    const [creadas] = await conexion.query(
+      `SELECT po.id, po.municipio_id, cp.codigo
+         FROM poblacion_objetivo po
+         JOIN clasificacion_poblacion cp ON cp.id = po.clasificacion_poblacion_id
+        WHERE po.anio = ? AND po.municipio_id IN (?)`,
+      [anio, [...new Set(nuevas.map((f) => f.municipioId))]],
+    );
+    const idPorClave = new Map(creadas.map((fila) => [`${fila.municipio_id}|${fila.codigo}`, fila.id]));
+    for (const f of nuevas) {
+      const id = idPorClave.get(`${f.municipioId}|${f.codigo}`);
+      bitacora.push({
+        ...contexto,
+        modulo: MODULOS.CONFIGURACION,
+        accion: ACCIONES.CREAR,
+        entidad: 'poblacion_objetivo',
+        entidadId: id,
+        valoresNuevos: { id, municipioId: f.municipioId, anio, grupo: f.codigo, cantidad: f.cantidad, fuente: f.fuente },
+      });
+    }
+  }
+  await registrarBitacoras(conexion, bitacora);
+  return { ...conteo, creados: nuevas.length, actualizados: cambiadas.length };
+}
+
 // Crea o corrige grupo por grupo; los grupos que no vienen no cambian y nunca se borra una fila.
 export async function guardarPoblacion(municipioIdTexto, anioTexto, cuerpo, usuario, contexto) {
   if (!/^\d+$/.test(municipioIdTexto)) throw entradaInvalida('municipioId debe ser un número entero.');
@@ -119,57 +200,14 @@ export async function guardarPoblacion(municipioIdTexto, anioTexto, cuerpo, usua
 
   try {
     return await enTransaccion(async (conexion) => {
-      // Primera consulta de la transacción: un guardado simultáneo espera y después ve las filas nuevas.
-      const [existentes] = await conexion.query(
-        `SELECT po.id, cp.codigo, po.cantidad, po.fuente
-           FROM poblacion_objetivo po
-           JOIN clasificacion_poblacion cp ON cp.id = po.clasificacion_poblacion_id
-          WHERE po.municipio_id = ? AND po.anio = ?
-          FOR UPDATE`,
-        [municipio.id, anio],
-      );
-      const existentePorCodigo = new Map(existentes.map((fila) => [fila.codigo, fila]));
-
-      for (const { codigo, cantidad } of cantidades) {
-        const existente = existentePorCodigo.get(codigo);
-        if (!existente) {
-          const fila = { municipioId: municipio.id, anio, grupo: codigo, cantidad, fuente: fuente ?? null };
-          const [resultado] = await conexion.query(
-            `INSERT INTO poblacion_objetivo
-               (municipio_id, anio, clasificacion_poblacion_id, cantidad, fuente, registrado_por)
-             VALUES (?, ?, ?, ?, ?, ?)`,
-            [municipio.id, anio, grupoPorCodigo.get(codigo).id, cantidad, fila.fuente, usuario.id],
-          );
-          await registrarBitacora(conexion, {
-            ...contexto,
-            modulo: MODULOS.CONFIGURACION,
-            accion: ACCIONES.CREAR,
-            entidad: 'poblacion_objetivo',
-            entidadId: resultado.insertId,
-            valoresNuevos: { id: resultado.insertId, ...fila },
-          });
-          continue;
-        }
-
-        const antes = { cantidad: existente.cantidad, fuente: existente.fuente };
-        const despues = { cantidad, fuente: fuente === undefined ? existente.fuente : fuente };
-        const cambios = diferencias(antes, despues);
-        if (!cambios) continue;
-        await conexion.query(
-          'UPDATE poblacion_objetivo SET cantidad = ?, fuente = ?, registrado_por = ? WHERE id = ?',
-          [despues.cantidad, despues.fuente, usuario.id, existente.id],
-        );
-        await registrarBitacora(conexion, {
-          ...contexto,
-          modulo: MODULOS.CONFIGURACION,
-          accion: ACCIONES.ACTUALIZAR,
-          entidad: 'poblacion_objetivo',
-          entidadId: existente.id,
-          valoresAnteriores: cambios.anteriores,
-          valoresNuevos: cambios.nuevos,
-        });
-      }
-
+      await escribirPoblacion(conexion, {
+        anio,
+        cantidadesPorMunicipio: new Map([[municipio.id, cantidades]]),
+        fuente,
+        grupoPorCodigo,
+        usuario,
+        contexto,
+      });
       const [guardado] = await conPoblacion(conexion, [municipio], anio);
       return guardado;
     });
