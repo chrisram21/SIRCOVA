@@ -1,7 +1,9 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { toast } from 'sonner'
 import { MemoryRouter, useLocation } from 'react-router-dom'
-import { consultarPoblacion, guardarPoblacion, listarPeriodos } from '@/api/catalogos.js'
+import {
+  consultarPoblacion, guardarPoblacion, importarPoblacion, listarPeriodos, revisarImportacionPoblacion,
+} from '@/api/catalogos.js'
 import { ErrorApi } from '@/api/cliente.js'
 import { guardarSesion } from '@/api/sesion.js'
 import { ProveedorSesion } from '@/componentes/ProveedorSesion.jsx'
@@ -20,6 +22,8 @@ vi.mock('@/api/catalogos.js', () => ({
   cambiarFechaLimite: vi.fn(),
   consultarPoblacion: vi.fn(),
   guardarPoblacion: vi.fn(),
+  revisarImportacionPoblacion: vi.fn(),
+  importarPoblacion: vi.fn(),
 }))
 
 // Solo importan el año y el mes: la pestaña saca los años del calendario.
@@ -352,5 +356,75 @@ describe('Editar la población de un municipio', () => {
 
     expect(encabezados()).not.toContain('Acciones')
     expect(within(tabla()).queryByRole('button', { name: 'Editar' })).toBeNull()
+  })
+})
+
+describe('Importar desde Excel (SPEC 82)', () => {
+  const botonImportar = () => screen.queryByRole('button', { name: 'Importar desde Excel' })
+
+  test('sin POBLACION_REGISTRAR no aparece el botón', async () => {
+    await abrir()
+    expect(botonImportar()).toBeNull()
+  })
+
+  test('el botón abre el Dialog del año; al importar avisa, cierra y vuelve a pedir la población', async () => {
+    revisarImportacionPoblacion.mockResolvedValue({
+      anio: 2027, anioDelArchivo: 2027, grupos: [], columnasIgnoradas: [], filas: [], municipiosSinFila: [],
+      errores: [], avisos: [], resumen: { nuevos: 0, cambian: 0, iguales: 0 },
+    })
+    importarPoblacion.mockResolvedValue({ anio: 2027, creados: 390, actualizados: 60, sinCambios: 0 })
+    await abrir('/administracion/poblacion?anio=2027', PERMISOS_REGISTRAR)
+    expect(consultarPoblacion).toHaveBeenCalledTimes(1)
+
+    fireEvent.click(botonImportar())
+    const dialogo = screen.getByRole('dialog', { name: 'Importar población 2027' })
+    const archivo = new File(['PK'], 'Poblacion 2027.xlsx')
+    fireEvent.change(within(dialogo).getByLabelText('Archivo (.xlsx)'), { target: { files: [archivo] } })
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Revisar' }))
+    await waitFor(() => expect(revisarImportacionPoblacion).toHaveBeenCalledWith(2027, archivo, {}))
+    const confirmar = () => within(dialogo).getByRole('button', { name: 'Confirmar importación' })
+    await waitFor(() => expect(confirmar().disabled).toBe(false))
+    fireEvent.click(confirmar())
+
+    const aviso = 'Se importó la población de 2027: 390 grupos nuevos y 60 corregidos.'
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith(aviso))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    await waitFor(() => expect(consultarPoblacion).toHaveBeenCalledTimes(2))
+    expect(consultarPoblacion).toHaveBeenLastCalledWith(2027)
+  })
+})
+
+describe('los 20 grupos (SPEC 82)', () => {
+  const GRUPOS_EXCEL = ['1_A_4', '5_A_9', '10_14', '15_A_19', '20_A_24', '25_A_39', '40_A_49', '50_A_59', '60_A_MAS',
+    'TOTAL', 'MUJERES_10_A_54', 'TOTAL_MUJERES', 'TOTAL_HOMBRES',
+  ].map((codigo) => ({ codigo, descripcion: `Grupo ${codigo}` }))
+  const VEINTE = [...GRUPOS, ...GRUPOS_EXCEL]
+
+  beforeEach(() => {
+    consultarPoblacion.mockImplementation(async (anio) => ({ ...poblacionDe(anio), grupos: VEINTE }))
+  })
+
+  test('la tabla tiene una columna por grupo, se desplaza en su contenedor y el municipio queda fijo', async () => {
+    await abrir()
+
+    expect(encabezados()).toEqual(['Municipio', ...VEINTE.map((g) => g.descripcion)])
+    expect(screen.getByTestId('contenedor-poblacion').className).toContain('overflow-auto')
+    const fija = (celda) => celda.className.split(' ').includes('sticky')
+    expect(fija(within(tabla()).getByRole('columnheader', { name: 'Municipio' }))).toBe(true)
+    expect(fija(within(tabla()).getByRole('cell', { name: 'San Marcos' }))).toBe(true)
+    expect(textoDe('Tacaná')).toHaveLength(21)
+  })
+
+  test('el Dialog del registro a mano muestra los 20 grupos en dos columnas', async () => {
+    await abrir('/administracion/poblacion', PERMISOS_REGISTRAR)
+    fireEvent.click(within(within(tabla()).getByRole('cell', { name: 'Tacaná' }).closest('tr')).getByRole('button', {
+      name: 'Editar',
+    }))
+
+    const dialogo = screen.getByRole('dialog', { name: 'Población de Tacaná 2026' })
+    const campos = VEINTE.map((g) => within(dialogo).getByLabelText(g.descripcion))
+    expect(campos).toHaveLength(20)
+    expect(campos[0].closest('.grid').className).toContain('sm:grid-cols-2')
+    expect(within(dialogo).getByLabelText('Menores de 1 año').value).toBe('980')
   })
 })

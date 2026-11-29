@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { CalendarPlus, Pencil } from 'lucide-react'
+import { CalendarPlus, FileUp, Pencil } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -11,10 +11,17 @@ import { consultarPoblacion, listarPeriodos } from '@/api/catalogos.js'
 import { mensajeDeError } from '@/api/cliente.js'
 import { AvisoError } from '@/componentes/Avisos.jsx'
 import { useSesion } from '@/componentes/ProveedorSesion.jsx'
+import DialogoImportarPoblacion from './DialogoImportarPoblacion.jsx'
 import DialogoPoblacion from './DialogoPoblacion.jsx'
 import EncabezadoPagina from '@/componentes/EncabezadoPagina.jsx'
 
 const formatoCantidad = new Intl.NumberFormat('es-GT')
+// Con 20 grupos la tabla se desplaza a lo ancho: el municipio queda fijo a la izquierda, como en TablaInforme.
+const columnaFija = 'sticky left-0 z-10 min-w-48 bg-card'
+const contenedorTabla = [
+  'isolate max-h-[calc(100svh-14rem)] overflow-auto rounded-lg border bg-card',
+  '[&>[data-slot=table-container]]:overflow-visible',
+].join(' ')
 
 // Un grupo sin registrar no viene en la respuesta.
 const cantidadDe = (municipio, codigo) => {
@@ -54,6 +61,9 @@ function ContenidoPoblacion() {
   const [parametros, setParametros] = useSearchParams()
   // El municipio cuyo Dialog está abierto, o null.
   const [porEditar, setPorEditar] = useState(null)
+  const [importando, setImportando] = useState(false)
+  // Sube después de importar, para volver a pedir la población del año sin pasar por la carga de los años.
+  const [recarga, setRecarga] = useState(0)
   // Años con meses en el calendario, del más reciente al más antiguo.
   const [anios, setAnios] = useState(null)
   const [poblacion, setPoblacion] = useState(null)
@@ -89,7 +99,7 @@ function ContenidoPoblacion() {
     return () => {
       vigente = false
     }
-  }, [anio, intento])
+  }, [anio, intento, recarga])
 
   function reintentar() {
     setErrorCarga(null)
@@ -106,6 +116,12 @@ function ContenidoPoblacion() {
     }))
     setPorEditar(null)
     toast.success(`Población de ${guardado.nombre} guardada.`)
+  }
+
+  function alImportar({ anio: importado, creados, actualizados }) {
+    setImportando(false)
+    setRecarga((actual) => actual + 1)
+    toast.success(`Se importó la población de ${importado}: ${creados} grupos nuevos y ${actualizados} corregidos.`)
   }
 
   // El año va en la URL, para que siga elegido al recargar o volver.
@@ -164,15 +180,26 @@ function ContenidoPoblacion() {
                     ))}
                   </SelectContent>
                 </Select>
+                {puedeRegistrar && (
+                  <Button type="button" variant="outline" onClick={() => setImportando(true)}>
+                    <FileUp />
+                    Importar desde Excel
+                  </Button>
+                )}
               </form>
 
-              <div className="overflow-x-auto rounded-lg border">
+              {/* La tabla se desplaza dentro de este contenedor, que mide como mucho la ventana, para que la barra
+                  horizontal quede a la vista; el contenedor propio de shadcn deja de desplazarse. */}
+              <div
+                data-testid="contenedor-poblacion"
+                className={contenedorTabla}
+              >
                 <Table aria-label="Población">
-                  <TableHeader>
+                  <TableHeader className="sticky top-0 z-20 bg-card shadow-[0_1px_0_var(--border)]">
                     <TableRow>
-                      <TableHead>Municipio</TableHead>
+                      <TableHead className={columnaFija}>Municipio</TableHead>
                       {poblacion.grupos.map((grupo) => (
-                        <TableHead key={grupo.codigo} className="text-right whitespace-normal">
+                        <TableHead key={grupo.codigo} className="min-w-24 text-right whitespace-normal">
                           {grupo.descripcion}
                         </TableHead>
                       ))}
@@ -182,7 +209,7 @@ function ContenidoPoblacion() {
                   <TableBody>
                     {poblacion.municipios.map((municipio) => (
                       <TableRow key={municipio.id}>
-                        <TableCell className="font-medium">{municipio.nombre}</TableCell>
+                        <TableCell className={`${columnaFija} font-medium`}>{municipio.nombre}</TableCell>
                         {poblacion.grupos.map(({ codigo }) => (
                           <TableCell key={codigo} className="text-right tabular-nums">
                             {cantidadDe(municipio, codigo)}
@@ -205,6 +232,10 @@ function ContenidoPoblacion() {
           )}
         </CardContent>
       </Card>
+
+      {importando && (
+        <DialogoImportarPoblacion anio={anio} alImportar={alImportar} alCerrar={() => setImportando(false)} />
+      )}
 
       {porEditar && (
         <DialogoPoblacion

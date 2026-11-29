@@ -38,3 +38,4 @@ tags: ["spec", "modulo/catalogos", "origen/historia"]
 - [[SPEC 30]] — Publicar con vista previa y menú «Administración» · *Implementado*
 - [[SPEC 35]] — Bandeja de revisión y asignación de revisor · *Implementado*
 - [[SPEC 39]] — Cerrar el periodo · *Implementado*
+- [[SPEC 82]] — Importar la población desde Excel · *Implementado*

@@ -194,7 +194,7 @@ export function cambiarFechaLimite(id, fechaLimiteEnvio) {
   return yLuegoInvalidar(solicitar(`/periodos/${id}`, { metodo: 'PATCH', cuerpo: { fechaLimiteEnvio } }), '/periodos')
 }
 
-// Los 7 grupos y los municipios del departamento sede de la DDRISS, cada uno con su población del año por grupo.
+// Los 20 grupos y los municipios del departamento sede de la DDRISS, cada uno con su población del año por grupo.
 export function consultarPoblacion(anio) {
   return solicitar(conConsulta('/poblaciones-objetivo', { anio }))
 }
@@ -203,4 +203,30 @@ export function consultarPoblacion(anio) {
 export function guardarPoblacion(municipioId, anio, { fuente, grupos }) {
   const cuerpo = fuente === undefined ? { grupos } : { fuente, grupos }
   return solicitar(`/poblaciones-objetivo/${municipioId}/${anio}`, { metodo: 'PUT', cuerpo })
+}
+
+const TIPO_XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+// El navegador no siempre sabe el tipo de un .xlsx (en Windows sin Excel llega vacío): se manda siempre el de Excel.
+const comoXlsx = (archivo) => new Blob([archivo], { type: TIPO_XLSX })
+// { fila: municipioId } de las filas cuyo nombre no se reconoció; sin ninguna, no se manda.
+const textoAsignaciones = (asignaciones = {}) =>
+  Object.keys(asignaciones).length > 0 ? JSON.stringify(asignaciones) : undefined
+
+// La vista previa del Excel de población (SPEC 82): no escribe nada, aunque el archivo tenga errores.
+export function revisarImportacionPoblacion(anio, archivo, asignaciones) {
+  const ruta = conConsulta('/poblaciones-objetivo/importaciones/vista-previa', {
+    anio,
+    asignaciones: textoAsignaciones(asignaciones),
+  })
+  return solicitar(ruta, { metodo: 'POST', subir: comoXlsx(archivo) })
+}
+
+// Vuelve a revisar el mismo archivo y guarda todo o nada. Sin fuente, las filas existentes conservan la suya.
+export function importarPoblacion(anio, archivo, fuente, asignaciones) {
+  const ruta = conConsulta('/poblaciones-objetivo/importaciones', {
+    anio,
+    fuente,
+    asignaciones: textoAsignaciones(asignaciones),
+  })
+  return solicitar(ruta, { metodo: 'POST', subir: comoXlsx(archivo) })
 }

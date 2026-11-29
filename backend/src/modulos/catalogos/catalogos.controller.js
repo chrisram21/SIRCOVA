@@ -180,6 +180,14 @@ export async function consultarPoblacion(req, res) {
   res.json(await poblacionService.consultarPoblacion(req.usuario, req.query));
 }
 
+export async function revisarImportacionPoblacion(req, res) {
+  res.json(await poblacionService.revisarImportacion(req.query, req.body, req.usuario));
+}
+
+export async function importarPoblacion(req, res) {
+  res.json(await poblacionService.importarPoblacion(req.query, req.body, req.usuario, contextoAuditoria(req)));
+}
+
 export async function guardarPoblacion(req, res) {
   const { municipioId, anio } = req.params;
   res.json(await poblacionService.guardarPoblacion(municipioId, anio, req.body, req.usuario, contextoAuditoria(req)));

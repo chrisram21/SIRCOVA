@@ -539,7 +539,8 @@ describe('alertarCorrida en cada corrida (SPEC 68)', () => {
   }, 60000);
 
   it('GET /alertas como Epidemiología devuelve solo las activas de su rol y su DDRISS', async () => {
-    const res = await request(app).get('/api/v1/alertas').set('Authorization', `Bearer ${epidemiologia.token}`);
+    const res = await request(app).get('/api/v1/alertas?porPagina=100')
+      .set('Authorization', `Bearer ${epidemiologia.token}`);
     expect(res.status).toBe(200);
     const [conteos] = await pool.query(
       `SELECT a.severidad, COUNT(*) AS n FROM alerta a JOIN rol r ON r.id = a.rol_destino_id
@@ -549,10 +550,13 @@ describe('alertarCorrida en cada corrida (SPEC 68)', () => {
     );
     const porSeveridad = { CRITICA: 0, ADVERTENCIA: 0, INFO: 0 };
     for (const { severidad, n } of conteos) porSeveridad[severidad] = Number(n);
-    expect(res.body.porSeveridad).toEqual(porSeveridad);
-    expect(res.body.total).toBe(porSeveridad.CRITICA + porSeveridad.ADVERTENCIA + porSeveridad.INFO);
+    // Desde el SPEC 69 (HU-52), los conteos de las activas van en `activas`.
+    expect(res.body.activas).toEqual({
+      total: porSeveridad.CRITICA + porSeveridad.ADVERTENCIA + porSeveridad.INFO,
+      porSeveridad,
+    });
     // Las de ZVT_HU51 son de otra DDRISS: la B de Epidemiología sigue activa y no se ve.
     const ajena = de(await alertas(), municipios.b, 'EPIDEMIOLOGIA');
-    expect(res.body.alertas.some((a) => a.id === ajena.id)).toBe(false);
+    expect(res.body.elementos.some((a) => a.id === ajena.id)).toBe(false);
   });
 });

@@ -1,7 +1,8 @@
-import { Router } from 'express';
+import express, { Router } from 'express';
 import * as catalogosController from './catalogos.controller.js';
 import { autenticar } from '../../middlewares/autenticar.js';
 import { requierePermiso } from '../../middlewares/permisos.js';
+import { TIPO_XLSX } from './poblacion.service.js';
 
 const router = Router();
 
@@ -140,6 +141,22 @@ router.get(
   autenticar,
   requierePermiso('POBLACION_CONSULTAR'),
   catalogosController.consultarPoblacion,
+);
+// SPEC 82: el Excel llega tal cual, hasta 2 MB; con otro tipo el cuerpo no se lee y el servicio responde 415.
+const leerExcel = express.raw({ type: TIPO_XLSX, limit: '2mb', inflate: false });
+router.post(
+  '/poblaciones-objetivo/importaciones/vista-previa',
+  autenticar,
+  requierePermiso('POBLACION_REGISTRAR'),
+  leerExcel,
+  catalogosController.revisarImportacionPoblacion,
+);
+router.post(
+  '/poblaciones-objetivo/importaciones',
+  autenticar,
+  requierePermiso('POBLACION_REGISTRAR'),
+  leerExcel,
+  catalogosController.importarPoblacion,
 );
 router.put(
   '/poblaciones-objetivo/:municipioId/:anio',

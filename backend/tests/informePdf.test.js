@@ -538,6 +538,7 @@ describe('páginas del PDF (SPEC 79)', () => {
     expect(pagina(nodos, 'nota-final')).toEqual([ajustes.length]);
   });
 
+  // Maqueta 18 informes dos veces cada uno: pasa de los 15 s por defecto.
   it('por establecimiento, ninguna página queda con solo el TOTAL ni con solo la nota final', async () => {
     let totalSolo = 0;
     let notaSola = 0;
@@ -561,7 +562,7 @@ describe('páginas del PDF (SPEC 79)', () => {
     // Sin los ajustes, los dos casos sí ocurren en este rango.
     expect(totalSolo).toBeGreaterThan(0);
     expect(notaSola).toBeGreaterThan(0);
-  });
+  }, 60000);
 
   it('un corte parte la tabla en dos con el encabezado repetido y la cebra seguida', () => {
     const informe = conFilas('establecimiento', 10);
