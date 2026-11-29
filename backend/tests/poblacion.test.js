@@ -9,7 +9,10 @@ import { tokenDePrueba } from './sesionDePrueba.js';
 // Las pruebas usan el año 2021 (ANIO_PRUEBA): crean sus 12 meses en periodo (sin cierre_periodo) y borran esos
 // meses y la población de 2021 al inicio y al final. 2020 es de periodos.test.js.
 const ANIO_PRUEBA = 2021;
-const GRUPOS = ['NACIDOS_VIVOS', 'MENOR_1', '1_A_MENOR_2', '4_ANIOS', '1_A_5', 'MEF_15_49', 'EMBARAZADAS'];
+// Los 7 del 5C y los 13 del Excel de población de Estadística (SPEC 82), por id.
+const GRUPOS = ['NACIDOS_VIVOS', 'MENOR_1', '1_A_MENOR_2', '4_ANIOS', '1_A_5', 'MEF_15_49', 'EMBARAZADAS',
+  '1_A_4', '5_A_9', '10_14', '15_A_19', '20_A_24', '25_A_39', '40_A_49', '50_A_59', '60_A_MAS', 'TOTAL',
+  'MUJERES_10_A_54', 'TOTAL_MUJERES', 'TOTAL_HOMBRES'];
 
 async function limpiar() {
   await pool.query('DELETE FROM poblacion_objetivo WHERE anio = ?', [ANIO_PRUEBA]);
@@ -128,7 +131,7 @@ async function tokenDeLaSemilla(rol) {
 }
 
 describe('GET /poblaciones-objetivo', () => {
-  it('trae los 7 grupos, los municipios del departamento sede y la población de 2026 de la semilla', async () => {
+  it('trae los 20 grupos, los municipios del departamento sede y la población de 2026 de la semilla', async () => {
     const res = await consultar('/poblaciones-objetivo?anio=2026');
 
     expect(res.status).toBe(200);

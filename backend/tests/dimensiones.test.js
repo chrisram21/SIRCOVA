@@ -190,7 +190,8 @@ describe('GET /dimensiones', () => {
     const valoresEdad = porCodigo(edad.valores);
     expect(valoresEdad.get('MENOR_1')).toMatchObject({ edadMinMeses: 0, edadMaxMeses: 12, enUso: true, sinPoblacion: false });
     expect(valoresEdad.get('2_4')).toMatchObject({ enUso: false, sinPoblacion: true });
-    expect(valoresEdad.get('10_14')).toMatchObject({ enUso: true, sinPoblacion: true });
+    // 10_14 tiene población desde que el SPEC 82 agregó ese grupo a clasificacion_poblacion.
+    expect(valoresEdad.get('10_14')).toMatchObject({ enUso: true, sinPoblacion: false });
     expect(edad.valores.map((v) => v.orden)).toEqual([...edad.valores.map((v) => v.orden)].sort((a, b) => a - b));
     expect(edad.gruposPoblacionDisponibles).toBeUndefined();
 
