@@ -1,8 +1,10 @@
 export class ErrorApi extends Error {
-  constructor(status, codigo, mensaje) {
+  // `extra`: campos que van junto a `error` en la respuesta (por ejemplo, los errores de un archivo, SPEC 82).
+  constructor(status, codigo, mensaje, extra) {
     super(mensaje);
     this.status = status;
     this.codigo = codigo;
+    this.extra = extra;
   }
 }
 
@@ -17,6 +19,7 @@ export function manejarErrores(err, req, res, next) {
   if (err instanceof ErrorApi) {
     return res.status(err.status).json({
       error: { codigo: err.codigo, mensaje: err.message },
+      ...err.extra,
     });
   }
 

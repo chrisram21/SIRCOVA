@@ -1,6 +1,10 @@
 import ExcelJS from 'exceljs';
-import { beforeAll, describe, expect, it } from 'vitest';
+import jwt from 'jsonwebtoken';
+import request from 'supertest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import app from '../src/app.js';
 import pool from '../src/config/mysql.js';
+import { tokenDePrueba } from './sesionDePrueba.js';
 import { leerExcelPoblacion, tieneErrores } from '../src/modulos/catalogos/poblacionExcel.js';
 
 // SPEC 82 (HU-14): importar la población desde el Excel anual de Estadística. Los libros se arman aquí, en memoria,
@@ -178,5 +182,251 @@ describe('lectura del Excel de población (SPEC 82)', () => {
   it('un cuerpo que no es .xlsx da ARCHIVO_INVALIDO', async () => {
     await expect(leer(Buffer.from('no soy un excel')))
       .rejects.toMatchObject({ status: 422, codigo: 'ARCHIVO_INVALIDO' });
+  });
+});
+
+// Rutas (paso 5). Usan 2010, que ya tiene un mes en el calendario (la prueba manual del SPEC 39) y no tiene población:
+// borran la población de 2010 al inicio y al final, sin tocar sus periodos. 2019 no tiene meses.
+const ANIO = 2010;
+const TIPO_XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+describe('importación de la población por la API (SPEC 82)', () => {
+  let token;
+  let usuarioId;
+  let idPorIne;
+
+  const limpiarAnio = () => pool.query('DELETE FROM poblacion_objetivo WHERE anio = ?', [ANIO]);
+  const ruta = (final, parametros) =>
+    `/api/v1/poblaciones-objetivo/importaciones${final}?${new URLSearchParams(parametros)}`;
+  const enviar = (final, contenido, parametros = { anio: ANIO }, { credencial = token, tipo = TIPO_XLSX } = {}) =>
+    request(app)
+      .post(ruta(final, parametros))
+      .set('Authorization', `Bearer ${credencial}`)
+      .set('Content-Type', tipo)
+      .send(contenido);
+  const revisar = (contenido, parametros, opciones) => enviar('/vista-previa', contenido, parametros, opciones);
+  const importar = (contenido, parametros, opciones) => enviar('', contenido, parametros, opciones);
+
+  async function filasDelAnio() {
+    const [filas] = await pool.query(
+      `SELECT m.codigo_ine, cp.codigo, po.cantidad, po.fuente
+         FROM poblacion_objetivo po
+         JOIN municipio m ON m.id = po.municipio_id
+         JOIN clasificacion_poblacion cp ON cp.id = po.clasificacion_poblacion_id
+        WHERE po.anio = ?`,
+      [ANIO],
+    );
+    return new Map(filas.map((f) => [`${f.codigo_ine}|${f.codigo}`, { cantidad: f.cantidad, fuente: f.fuente }]));
+  }
+  const ultimaBitacora = async () => (await pool.query('SELECT COALESCE(MAX(id), 0) AS id FROM bitacora'))[0][0].id;
+  async function bitacoraDesde(id) {
+    const [filas] = await pool.query(
+      `SELECT accion, valores_anteriores, valores_nuevos FROM bitacora
+        WHERE id > ? AND entidad = 'poblacion_objetivo' AND usuario_id = ? ORDER BY id`,
+      [id, usuarioId],
+    );
+    const json = (v) => (typeof v === 'string' ? JSON.parse(v) : v);
+    return filas.map((f) => ({
+      accion: f.accion, anteriores: json(f.valores_anteriores), nuevos: json(f.valores_nuevos),
+    }));
+  }
+
+  beforeAll(async () => {
+    await limpiarAnio();
+    const res = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ nombreUsuario: process.env.PRUEBA_USUARIO, contrasena: process.env.PRUEBA_CONTRASENA });
+    if (res.status !== 200) throw new Error(`No se pudo iniciar sesión con el usuario de prueba (${res.status})`);
+    token = res.body.token;
+    usuarioId = jwt.decode(token).sub;
+    idPorIne = new Map(municipios.map((m) => [m.codigo_ine, m.id]));
+  });
+  afterAll(limpiarAnio);
+
+  it('la vista previa trae las filas, las cantidades anteriores y el resumen, y no escribe nada', async () => {
+    const aMano = await request(app)
+      .put(`/api/v1/poblaciones-objetivo/${idPorIne.get('1201')}/${ANIO}`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ fuente: 'a mano', grupos: { NACIDOS_VIVOS: 50, MENOR_1: 999 } });
+    expect(aMano.status).toBe(200);
+    const antes = await ultimaBitacora();
+
+    const res = await revisar(await libro({ titulo: 'POBLACION 2010 POR GRUPOS DE EDAD' }));
+
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ anio: ANIO, anioDelArchivo: ANIO, errores: [], avisos: [], municipiosSinFila: [] });
+    expect(res.body.filas).toHaveLength(30);
+    const sanMarcos = res.body.filas[0];
+    expect(sanMarcos.municipio.codigoIne).toBe('1201');
+    expect(sanMarcos.grupos.MENOR_1).toEqual({ cantidad: 100, anterior: 999 });
+    expect(sanMarcos.grupos['1_A_4']).toEqual({ cantidad: 400, anterior: null });
+    expect(sanMarcos.grupos.NACIDOS_VIVOS).toBeUndefined();
+    expect(res.body.resumen).toEqual({ nuevos: 449, cambian: 1, iguales: 0 });
+
+    expect((await filasDelAnio()).size).toBe(2);
+    expect(await ultimaBitacora()).toBe(antes);
+  });
+
+  it('importa todo, sin tocar los grupos que el Excel no trae, con un CREAR o ACTUALIZAR por grupo', async () => {
+    const antes = await ultimaBitacora();
+    const res = await importar(await libro(), { anio: ANIO, fuente: 'Excel de prueba' });
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ anio: ANIO, creados: 449, actualizados: 1, sinCambios: 0 });
+    const filas = await filasDelAnio();
+    expect(filas.size).toBe(451);
+    expect(filas.get('1201|NACIDOS_VIVOS')).toEqual({ cantidad: 50, fuente: 'a mano' });
+    expect(filas.get('1201|MENOR_1')).toEqual({ cantidad: 100, fuente: 'Excel de prueba' });
+    expect(filas.get('1217|TOTAL').cantidad).toBe(edades(15).reduce((a, b) => a + b, 0));
+
+    const bitacora = await bitacoraDesde(antes);
+    expect(bitacora.filter((b) => b.accion === 'CREAR')).toHaveLength(449);
+    expect(bitacora.filter((b) => b.accion === 'ACTUALIZAR')).toEqual([
+      {
+        accion: 'ACTUALIZAR',
+        anteriores: { cantidad: 999, fuente: 'a mano' },
+        nuevos: { cantidad: 100, fuente: 'Excel de prueba' },
+      },
+    ]);
+    expect(bitacora.find((b) => b.accion === 'CREAR').nuevos).toMatchObject({ anio: ANIO, fuente: 'Excel de prueba' });
+  });
+
+  it('una segunda importación sin fuente corrige solo lo que cambió y conserva la fuente', async () => {
+    const antes = await ultimaBitacora();
+    const contenido = await libro({
+      cambiar: (hoja) => {
+        hoja.getCell('O7').value = 5000;
+        hoja.getCell('P8').value = 6000;
+      },
+    });
+    const res = await importar(contenido);
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ anio: ANIO, creados: 0, actualizados: 2, sinCambios: 448 });
+    const filas = await filasDelAnio();
+    expect(filas.get('1201|MEF_15_49')).toEqual({ cantidad: 5000, fuente: 'Excel de prueba' });
+    expect(filas.get('1225|MUJERES_10_A_54')).toEqual({ cantidad: 6000, fuente: 'Excel de prueba' });
+    expect((await bitacoraDesde(antes)).map((b) => [b.accion, Object.keys(b.nuevos)])).toEqual([
+      ['ACTUALIZAR', ['cantidad']],
+      ['ACTUALIZAR', ['cantidad']],
+    ]);
+  });
+
+  it('un archivo con un error responde 422 IMPORTACION_CON_ERRORES y no escribe nada', async () => {
+    const antes = await filasDelAnio();
+    const bitacora = await ultimaBitacora();
+    const res = await importar(await libro({
+      nombres: NOMBRES.filter((n) => n !== 'SIPACAPA'),
+      cambiar: (hoja) => { hoja.getCell('C7').value = 1; },
+    }), { anio: ANIO, fuente: 'otra' });
+
+    expect(res.status).toBe(422);
+    expect(res.body.error.codigo).toBe('IMPORTACION_CON_ERRORES');
+    expect(res.body.errores.map((e) => e.mensaje)).toEqual(['Falta el municipio Sipacapa.']);
+    expect(res.body.filas.map((f) => [f.fila, f.errores.map((e) => e.columna)])).toEqual([[7, ['M']]]);
+    expect(await filasDelAnio()).toEqual(antes);
+    expect(await ultimaBitacora()).toBe(bitacora);
+  });
+
+  describe('asignaciones de los nombres que no se reconocen', () => {
+    let contenido;
+    beforeAll(async () => {
+      contenido = await libro({ nombres: NOMBRES.map((n) => (n === 'SAN MARCOS' ? 'SN MARCOS' : n)) });
+    });
+
+    it('sin asignar, la fila queda sin municipio y falta San Marcos', async () => {
+      const res = await revisar(contenido);
+      expect(res.body.filas[0]).toMatchObject({ fila: 7, municipio: null, sinReconocer: true, asignado: false });
+      expect(res.body.filas[0].grupos.MENOR_1).toEqual({ cantidad: 100, anterior: null });
+      expect(res.body.municipiosSinFila.map((m) => m.codigoIne)).toEqual(['1201']);
+      expect(res.body.errores.map((e) => e.mensaje)).toEqual(['Falta el municipio San Marcos.']);
+    });
+
+    it('con la asignación, la fila toma el municipio, desaparecen los dos errores y se puede importar', async () => {
+      const asignaciones = JSON.stringify({ 7: idPorIne.get('1201') });
+      const res = await revisar(contenido, { anio: ANIO, asignaciones });
+      expect(res.status).toBe(200);
+      expect(res.body.filas[0]).toMatchObject({
+        municipio: { codigoIne: '1201' }, sinReconocer: true, asignado: true, errores: [],
+      });
+      expect(res.body.filas[0].grupos.MEF_15_49.anterior).toBe(5000);
+      expect(res.body.errores).toEqual([]);
+
+      const guardado = await importar(contenido, { anio: ANIO, asignaciones });
+      expect(guardado.status).toBe(200);
+      // Vuelven a su valor los dos grupos que corrigió la prueba anterior.
+      expect(guardado.body).toMatchObject({ creados: 0, actualizados: 2 });
+    });
+
+    it('asignar un municipio que ya está en otra fila da «municipio repetido»', async () => {
+      const res = await revisar(contenido, { anio: ANIO, asignaciones: JSON.stringify({ 7: idPorIne.get('1207') }) });
+      expect(res.status).toBe(200);
+      expect(res.body.filas.filter((f) => f.errores.length > 0).map((f) => f.fila)).toEqual([12]);
+      expect(res.body.filas.flatMap((f) => f.errores).map((e) => e.mensaje)).toEqual([
+        'El municipio Tacaná ya viene en la fila 7.',
+      ]);
+    });
+
+    it.each([
+      ['una fila reconocida', () => ({ 8: idPorIne.get('1201') }), 'La fila 8 no necesita asignación.'],
+      ['una fila que no existe', () => ({ 99: idPorIne.get('1201') }), 'La fila 99 no está en el archivo.'],
+      ['un municipio de otro departamento', () => ({ 7: 999999 }), /El municipio 999999 no es del departamento/],
+      ['un id que no es entero', () => ({ 7: 'uno' }), /asignaciones debe asignar/],
+    ])('asignar %s responde 400', async (_, armar, mensaje) => {
+      const res = await revisar(contenido, { anio: ANIO, asignaciones: JSON.stringify(armar()) });
+      expect(res.status).toBe(400);
+      expect(res.body.error.mensaje).toEqual(expect.stringMatching(mensaje));
+    });
+
+    it('unas asignaciones que no son JSON responden 400', async () => {
+      const res = await revisar(contenido, { anio: ANIO, asignaciones: '{7:' });
+      expect(res.status).toBe(400);
+      expect(res.body.error.mensaje).toBe('asignaciones debe ser un objeto JSON.');
+    });
+  });
+
+  it.each([
+    ['otro Content-Type', () => [{ hola: 1 }, { anio: ANIO }, { tipo: 'application/json' }], 415,
+      'TIPO_DE_ARCHIVO_NO_ADMITIDO'],
+    ['un archivo de más de 2 MB', () => [Buffer.alloc(2 * 1024 * 1024 + 10), { anio: ANIO }], 413,
+      'CUERPO_DEMASIADO_GRANDE'],
+    ['un año sin meses en el calendario', () => [null, { anio: 2019 }], 422, 'ANIO_SIN_PERIODOS'],
+    ['un anio inválido', () => [null, { anio: 'abc' }], 400, 'ENTRADA_INVALIDA'],
+    ['un parámetro desconocido', () => [null, { anio: ANIO, municipioId: 1 }], 400, 'ENTRADA_INVALIDA'],
+    ['un cuerpo que no es .xlsx', () => [Buffer.from('no soy un excel'), { anio: ANIO }], 422, 'ARCHIVO_INVALIDO'],
+    ['una fuente de 151 caracteres', () => [null, { anio: ANIO, fuente: 'x'.repeat(151) }], 400, 'ENTRADA_INVALIDA'],
+  ])('%s responde su error', async (_, armar, status, codigo) => {
+    const [cuerpo, parametros, opciones] = armar();
+    const contenido = cuerpo ?? (await libro());
+    const res = await importar(contenido, parametros, opciones);
+    expect(res.status).toBe(status);
+    expect(res.body.error.codigo).toBe(codigo);
+  });
+
+  it('una cuenta sin POBLACION_REGISTRAR recibe 403 en las dos rutas', async () => {
+    const [[cuenta]] = await pool.query(
+      `SELECT u.id, u.rol_id, r.codigo AS rol, e.ddriss_id, e.establecimiento_id, e.municipio_id
+         FROM usuario u
+         JOIN rol r ON r.id = u.rol_id
+         JOIN empleado e ON e.id = u.empleado_id
+        WHERE u.activo = TRUE AND e.activo = TRUE AND u.debe_cambiar_contrasena = FALSE
+          AND NOT EXISTS (SELECT 1 FROM rol_permiso rp JOIN permiso p ON p.id = rp.permiso_id
+                           WHERE rp.rol_id = u.rol_id AND p.codigo = 'POBLACION_REGISTRAR')
+        ORDER BY u.id LIMIT 1`,
+    );
+    const [permisos] = await pool.query(
+      'SELECT p.codigo FROM rol_permiso rp JOIN permiso p ON p.id = rp.permiso_id WHERE rp.rol_id = ?',
+      [cuenta.rol_id],
+    );
+    const credencial = await tokenDePrueba(cuenta.id, {
+      rol: cuenta.rol,
+      permisos: permisos.map((p) => p.codigo),
+      ddrissId: cuenta.ddriss_id,
+      establecimientoId: cuenta.establecimiento_id,
+      municipioId: cuenta.municipio_id,
+    });
+    const contenido = await libro();
+    expect((await revisar(contenido, { anio: ANIO }, { credencial })).status).toBe(403);
+    expect((await importar(contenido, { anio: ANIO }, { credencial })).status).toBe(403);
   });
 });

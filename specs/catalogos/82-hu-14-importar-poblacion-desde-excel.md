@@ -231,7 +231,7 @@ Los nombres de las rutas del módulo (`poblacion.controller.js`, `poblacion.rout
 
    Comprobación: la prueba pasa.
 4. **Guardado común.** La función de guardado en lote en `poblacion.service.js`, y `guardarPoblacion` la usa. Comprobación: `tests/poblacion.test.js` pasa igual que antes.
-5. **Backend: rutas.** La vista previa y la importación, con su controlador y sus rutas. Las pruebas crean por SQL los 12 meses de **2008** en `periodo` y los borran, junto con las filas de `poblacion_objetivo` de 2008, al inicio y en `afterAll`:
+5. **Backend: rutas.** La vista previa y la importación, con su controlador y sus rutas. Las pruebas usan **2010**, que ya tiene un mes en el calendario (el de la prueba manual del SPEC 39) y no tiene población, y borran solo las filas de `poblacion_objetivo` de 2010 al inicio y en `afterAll`, sin tocar sus periodos. (El plan decía 2008, pero lo usa `resolverRectificacion.test.js`; cambiado al implementar, 2026-11-28.)
    - la vista previa responde las filas, los `anterior` y el resumen, y no escribe en la base ni en la bitácora;
    - una importación crea los grupos, deja una fila `CREAR` por grupo y responde los conteos;
    - una segunda importación con dos cantidades cambiadas deja dos `ACTUALIZAR`, sin tocar los grupos que el Excel no trae (uno registrado a mano antes, como `NACIDOS_VIVOS`);
@@ -276,7 +276,7 @@ Los nombres de las rutas del módulo (`poblacion.controller.js`, `poblacion.rout
 - [ ] El `PUT /poblaciones-objetivo/{municipioId}/{anio}` responde y registra igual que antes.
 - [ ] Solo el Administrador y el Revisor (con `POBLACION_REGISTRAR`) ven el botón y pueden usar las dos rutas.
 - [ ] El Excel real de 2026 se importa sin errores en la verificación con Playwright.
-- [ ] Las pruebas del spec pasan, y no quedan filas de 2008 en `periodo` ni en `poblacion_objetivo`.
+- [ ] Las pruebas del spec pasan, y no quedan filas de 2010 en `poblacion_objetivo` (su mes de `periodo` sigue igual).
 
 ## Decisiones
 
@@ -302,7 +302,7 @@ Los nombres de las rutas del módulo (`poblacion.controller.js`, `poblacion.rout
 |---|---|
 | El Excel de otro año trae otros nombres de municipios o de encabezados | Un municipio se asigna en la vista previa. Un encabezado desconocido da su error y se agrega a la tabla de encabezados en un cambio chico. |
 | Se asigna el municipio equivocado a una fila | La vista previa muestra el nombre del Excel junto al elegido y las cantidades anteriores del municipio, y la bitácora guarda los cambios. |
-| Cargar la población real de 2026 en Aiven rompe las pruebas que esperan la de la semilla | Las pruebas usan 2008 y la verificación un año sin población. La carga real de 2026 queda fuera de este spec. |
+| Cargar la población real de 2026 en Aiven rompe las pruebas que esperan la de la semilla | Las pruebas usan 2010 y la verificación un año sin población. La carga real de 2026 queda fuera de este spec. |
 | 19 columnas no caben en la pestaña | Desplazamiento horizontal con la columna del municipio fija. |
 | Los grupos nuevos aparecen en otros selectores (indicadores, «Agregar valor» de `grupo_edad`) | Es lo esperado: quedan disponibles. Las pruebas que cuentan grupos se actualizan en el paso 1. |
 | Un archivo grande o malicioso | Límite de 2 MB y solo el `Content-Type` de `.xlsx`; ExcelJS solo lee la primera hoja y no ejecuta fórmulas (usa su resultado guardado). |
