@@ -353,11 +353,13 @@ Ajuste del sprint 3 (`specs/configuracion/30-publicar-con-vista-previa-y-menu-ad
 **Cómo se hará:** Carga de archivo en React; endpoint que lee el Excel con ExcelJS, valida las filas y muestra una vista previa antes de guardar.
 
 **Criterios de aceptación:**
-- [ ] El sistema muestra una vista previa con las filas válidas y las que tienen error.
-- [ ] Las filas con municipio o grupo inexistente se reportan y no se guardan.
-- [ ] Puedo confirmar o cancelar la importación.
+- [x] El sistema muestra una vista previa con las filas válidas y las que tienen error.
+- [x] Las filas con municipio o grupo inexistente se reportan y no se guardan.
+- [x] Puedo confirmar o cancelar la importación.
 
 **Nota (2026-10-23, spec 17):** la importación guarda con la misma lógica de `PUT /poblaciones-objetivo/{municipioId}/{anio}` (SPEC 17): solo años del calendario, municipios del departamento de la DDRISS, cantidades de `validarCantidadPoblacion`, y una fila de bitácora por grupo creado o cambiado.
+
+**Avance:** criterios cumplidos; queda terminada al integrar el spec 82 a `main`. Backend y frontend en `specs/catalogos/82-hu-14-importar-poblacion-desde-excel.md`. Hay tres diferencias con la historia, decididas por el equipo el 2026-11-28. Primera: **todo o nada**; con un solo error (un encabezado o un municipio que no se reconoce, un municipio que falta o se repite, una cantidad inválida o un `TOTAL` que no es la suma de las edades) no se puede confirmar, en lugar de guardar las filas válidas. Segunda: se agregaron a `clasificacion_poblacion` los 13 grupos del Excel de Estadística que faltaban (de `1_A_4` a `60_A_MAS`, `TOTAL`, `MUJERES_10_A_54`, `TOTAL_MUJERES` y `TOTAL_HOMBRES`; `10_14` se llama como el valor de `grupo_edad` que usa VPH), con el `16_grupos_poblacion_mysql.sql`: son 20. Del Excel se importan 15 grupos (`<1 año` va a `MENOR_1` y `Mujeres de 15-49 años` a `MEF_15_49`); `Embarazos Esperados` no se importa, y `NACIDOS_VIVOS`, `1_A_MENOR_2`, `4_ANIOS`, `1_A_5` y `EMBARAZADAS` se siguen registrando a mano. Tercera: un nombre de municipio que no se reconoce no es un error final; la vista previa ofrece un selector para elegirlo (`asignaciones`), y los tres nombres distintos del Excel de 2026 (Tecún Umán, San José El Rodeo y San Rafael P.C.) se reconocen solos. Rutas `POST /poblaciones-objetivo/importaciones/vista-previa` (no escribe) y `POST /poblaciones-objetivo/importaciones` (vuelve a revisar y guarda en una transacción), con `POBLACION_REGISTRAR` y el `.xlsx` tal cual en el cuerpo (hasta 2 MB). La pantalla es el botón «Importar desde Excel» de la pestaña «Población». Verificado contra la API real el 2026-11-28 con el Excel real de 2026, importado a 2010: la vista previa marcó la copia con «SN MARCOS» y la de sin Sipacapa, que no dejaron confirmar, y «Cancelar» no escribió nada; el Excel real se importó sin errores (450 grupos, una fila `CREAR` por grupo en la bitácora) y los totales por grupo cuadraron con la fila TOTAL del Excel. Después se borró lo importado de 2010.
 
 #### HU-15. Gestionar el catálogo de dimensiones
 

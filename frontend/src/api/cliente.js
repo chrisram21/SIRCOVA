@@ -64,9 +64,11 @@ function nombreDelArchivo(respuesta) {
 
 // credentials: 'include' para que el navegador guarde y mande la cookie del refresh token (solo viaja a /auth).
 // archivo: una respuesta correcta se lee como { blob, nombre } (SPEC 64); un error sigue siendo JSON.
-async function enviar(ruta, { metodo = 'GET', cuerpo, archivo = false } = {}, token) {
+// subir: un Blob (o File) que va tal cual como cuerpo, con su tipo, en lugar de `cuerpo` en JSON (SPEC 82).
+async function enviar(ruta, { metodo = 'GET', cuerpo, archivo = false, subir } = {}, token) {
   const encabezados = { Accept: archivo ? '*/*' : 'application/json' }
-  if (cuerpo !== undefined) encabezados['Content-Type'] = 'application/json'
+  if (subir !== undefined) encabezados['Content-Type'] = subir.type || 'application/octet-stream'
+  else if (cuerpo !== undefined) encabezados['Content-Type'] = 'application/json'
   if (token) encabezados.Authorization = `Bearer ${token}`
 
   const control = new AbortController()
@@ -78,7 +80,7 @@ async function enviar(ruta, { metodo = 'GET', cuerpo, archivo = false } = {}, to
       respuesta = await fetch(`${URL_BASE}${ruta}`, {
         method: metodo,
         headers: encabezados,
-        body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo),
+        body: subir ?? (cuerpo === undefined ? undefined : JSON.stringify(cuerpo)),
         credentials: 'include',
         signal: control.signal,
       })
