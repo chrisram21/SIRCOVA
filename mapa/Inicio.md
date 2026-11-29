@@ -6,7 +6,7 @@ tags: ["inicio"]
 
 > [!info] Nota generada por `scripts/mapa-obsidian.mjs`: no la edites a mano, se reescribe.
 
-81 specs · 57 de 64 historias con spec · 1 Aprobado · 80 Implementado
+82 specs · 58 de 64 historias con spec · 1 Aprobado · 81 Implementado
 
 Primera vez aquí: [[Cómo usar el mapa]].
 
@@ -14,7 +14,7 @@ Primera vez aquí: [[Cómo usar el mapa]].
 
 - [[Módulo Acceso y seguridad]] (10)
 - [[Módulo Usuarios]] (4)
-- [[Módulo Catálogos]] (7)
+- [[Módulo Catálogos]] (8)
 - [[Módulo Configuración]] (9)
 - [[Módulo Producción]] (10)
 - [[Módulo Revisión]] (10)
@@ -24,7 +24,7 @@ Primera vez aquí: [[Cómo usar el mapa]].
 
 ## Por origen
 
-- Historia de usuario: 57
+- Historia de usuario: 58
 - [[Origen - Ajuste de una HU]]: 9
 - [[Origen - Corrección]]: 10
 - [[Origen - Retroalimentación]]: 4

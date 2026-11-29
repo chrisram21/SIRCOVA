@@ -185,6 +185,7 @@ Base de datos `vacunacion_ddriss` (MySQL 8.0, InnoDB, utf8mb4). Las tablas se ag
 **`clasificacion_poblacion`**: tipos de población que sirven de **denominador** de la cobertura.
 - Columnas: `id`, `codigo` (único), `descripcion`.
 - Semillas (v0.6, encabezados del 5C; mismos códigos que `grupo_edad` en MongoDB): `NACIDOS_VIVOS`, `MENOR_1`, `1_A_MENOR_2`, `4_ANIOS`, `1_A_5` (v0.7: "De 1 a < 6 años", antes `1_A_4`), `MEF_15_49`, `EMBARAZADAS`.
+- Grupos del Excel anual de población de Estadística (SPEC 82, HU-14; las bases que ya existían los agregan con `16_grupos_poblacion_mysql.sql`): `1_A_4` (de 1 a 4 años; no es el `1_A_4` anterior a la v0.7), `5_A_9`, `10_14` (mismo código que el valor de `grupo_edad` que usa VPH), `15_A_19`, `20_A_24`, `25_A_39`, `40_A_49`, `50_A_59`, `60_A_MAS`, `TOTAL`, `MUJERES_10_A_54`, `TOTAL_MUJERES` y `TOTAL_HOMBRES`. En total son 20 grupos, ordenados por `id`. «< 1 año» y «Mujeres de 15-49 años» del Excel van a `MENOR_1` y `MEF_15_49`. `NACIDOS_VIVOS`, `1_A_MENOR_2`, `4_ANIOS`, `1_A_5` y `EMBARAZADAS` no vienen en el Excel y se registran a mano.
 - No confundir con `tipo_establecimiento` ni con las dimensiones de MongoDB: estas desagregan el *numerador*.
 
 **`poblacion_objetivo`**: denominadores de cobertura, es decir cuántas personas hay por municipio, año y grupo de edad. El MSPAS la envía a inicios de año y es la misma para todas las vacunas; la registra y actualiza el Administrador (permiso `POBLACION_REGISTRAR`, provisional).

@@ -6,6 +6,7 @@ import {
   obtenerAcumuladoAnual,
 } from './informes.js'
 import { borrarSesion, guardarSesion, leerSesion, leerTokenGuardado } from './sesion.js'
+import { importarPoblacion, revisarImportacionPoblacion } from './catalogos.js'
 
 function crearToken(payload) {
   const codificar = (objeto) =>
@@ -463,5 +464,47 @@ describe('descargar un archivo (SPEC 64)', () => {
       anio: '2026', nivel: 'distrito', municipioIds: '1,4', ddrissId: '2',
     })
     expect(Object.fromEntries(urls[2].searchParams)).toEqual({ anio: '2026', incluirAprobados: 'true' })
+  })
+})
+
+describe('subir un archivo (SPEC 82)', () => {
+  const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+  const ruta = () => new URL(fetch.mock.calls.at(-1)[0], 'http://x')
+  const opcionesDe = () => fetch.mock.calls.at(-1)[1]
+
+  test('solicitar con subir manda el Blob tal cual, con su tipo y sin JSON.stringify', async () => {
+    guardarSesion(crearSesion('7'))
+    fetch.mockResolvedValue(respuestaJson(200, { ok: true }))
+    const archivo = new Blob(['PK'], { type: XLSX })
+
+    expect(await solicitar('/subida', { metodo: 'POST', subir: archivo })).toEqual({ ok: true })
+    expect(opcionesDe().body).toBe(archivo)
+    expect(opcionesDe().headers['Content-Type']).toBe(XLSX)
+    expect(opcionesDe().method).toBe('POST')
+  })
+
+  test('la vista previa y la importación mandan un .xlsx aunque el navegador no sepa el tipo', async () => {
+    guardarSesion(crearSesion('7'))
+    fetch.mockResolvedValue(respuestaJson(200, {}))
+    const sinTipo = new File(['PK'], 'Poblacion 2026.xlsx')
+
+    await revisarImportacionPoblacion(2026, sinTipo, {})
+    expect(ruta().pathname.endsWith('/poblaciones-objetivo/importaciones/vista-previa')).toBe(true)
+    expect([...ruta().searchParams]).toEqual([['anio', '2026']])
+    expect(opcionesDe().body.type).toBe(XLSX)
+    expect(opcionesDe().headers['Content-Type']).toBe(XLSX)
+
+    await importarPoblacion(2026, sinTipo, 'Poblacion 2026.xlsx', { 9: 7 })
+    expect(ruta().pathname.endsWith('/poblaciones-objetivo/importaciones')).toBe(true)
+    expect(Object.fromEntries(ruta().searchParams)).toEqual({
+      anio: '2026', fuente: 'Poblacion 2026.xlsx', asignaciones: '{"9":7}',
+    })
+  })
+
+  test('una fuente vacía no se manda', async () => {
+    guardarSesion(crearSesion('7'))
+    fetch.mockResolvedValue(respuestaJson(200, {}))
+    await importarPoblacion(2026, new Blob(['PK']), '')
+    expect([...ruta().searchParams]).toEqual([['anio', '2026']])
   })
 })

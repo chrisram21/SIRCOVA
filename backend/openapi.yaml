@@ -41,6 +41,8 @@ info:
     **Cuerpo de la solicitud.** Ningún endpoint acepta cuerpos comprimidos: un `Content-Encoding` distinto de
     `identity` responde 415 `CODIFICACION_NO_ADMITIDA` (respuesta `CodificacionNoAdmitida`). El cuerpo no puede
     pasar de 1 MB: uno más grande responde 413 `CUERPO_DEMASIADO_GRANDE` (respuesta `CuerpoDemasiadoGrande`).
+    La excepción son las importaciones de población (`/poblaciones-objetivo/importaciones`), que reciben un
+    Excel de hasta 2 MB.
     Los dos se responden antes de llegar al endpoint, sin revisar el token, y no van a la bitácora.
 servers:
   - url: http://localhost:3000/api/v1
@@ -2353,7 +2355,7 @@ paths:
       tags: [Catálogos]
       summary: Consultar la población de un año por municipio y grupo de edad
       description: |
-        Devuelve los 7 grupos de `clasificacion_poblacion` (ordenados por id) y los municipios activos del
+        Devuelve los 20 grupos de `clasificacion_poblacion` (ordenados por id) y los municipios activos del
         departamento sede de la DDRISS del usuario, sin el `9999`, ordenados por nombre y aunque no tengan
         población. Un grupo sin registrar no aparece en `poblacion`. El año debe tener al menos un mes en el
         calendario de periodos. `anio` es obligatorio; un parámetro inválido, desconocido o repetido responde
@@ -2459,6 +2461,153 @@ paths:
               example:
                 error: { codigo: POBLACION_EN_CONFLICTO, mensaje: Otra persona guardó esta población al mismo tiempo. Vuelva a intentarlo. }
         "422": { $ref: "#/components/responses/AnioSinPeriodos" }
+
+  /poblaciones-objetivo/importaciones/vista-previa:
+    post:
+      tags: [Catálogos]
+      summary: Revisar el Excel de población antes de importarlo
+      description: |
+        Lee el Excel anual de población de Estadística (SPEC 82, HU-14) y devuelve la vista previa, **sin escribir
+        nada** en la base ni en la bitácora. Responde 200 aunque el archivo tenga errores: vienen en `errores` y en
+        `filas[].errores`, y con uno solo la importación no se puede confirmar (todo o nada).
+
+        Lectura: la primera hoja; la fila de encabezados es la primera (filas 1 a 15) con una celda «MUNICIPIO».
+        Las columnas se reconocen por el texto de su encabezado, sin tildes ni mayúsculas:
+
+        | Encabezado | Grupo |
+        |---|---|
+        | `<1 año` | `MENOR_1` |
+        | `1 a 4`, `5 a 9`, `10 a 14`, `15 a 19`, `20 a 24`, `25 a 39`, `40 a 49`, `50 a 59`, `60 a Más` | `1_A_4`, `5_A_9`, `10_14`, `15_A_19`, `20_A_24`, `25_A_39`, `40_A_49`, `50_A_59`, `60_A_MAS` |
+        | `TOTAL` | `TOTAL` |
+        | `Mujeres de 15-49 años` | `MEF_15_49` |
+        | `Mujeres de 10-54 años` | `MUJERES_10_A_54` |
+        | `Total Mujeres`, `Total Hombres` | `TOTAL_MUJERES`, `TOTAL_HOMBRES` |
+        | `Embarazos Esperados` | no se importa (`columnasIgnoradas`) |
+
+        `No.` y las columnas sin encabezado se ignoran. Un encabezado desconocido, repetido o que falta es un error
+        general. Las filas de datos van hasta la primera cuyo municipio está vacío o dice «TOTAL».
+
+        Municipios: por nombre (sin tildes, mayúsculas ni puntos) entre los activos del departamento sede de la
+        DDRISS del usuario, sin el `9999`, y después en una lista fija de nombres alternativos (`TECUN UMAN` →
+        Ayutla, `SAN JOSE EL RODEO` → El Rodeo, `SAN RAFAEL P.C.` → San Rafael Pie de la Cuesta). Una fila con un
+        nombre que no se reconoce queda con `municipio: null` y `sinReconocer: true`, y se asigna con
+        `asignaciones`. Un municipio repetido es un error de la fila; uno del departamento que no viene es un error
+        general.
+
+        Cantidades: de una fórmula se toma su resultado; deben ser enteros de 0 a 9 999 999 (una celda vacía, con
+        texto, decimales o negativa es un error de la fila con su columna). `TOTAL` debe ser igual a la suma de
+        los 10 grupos de edad. Si el título dice «POBLACION AAAA» con otro año, o no dice ninguno, va un aviso en
+        `avisos`, que no impide confirmar.
+
+        El cuerpo es el archivo tal cual, hasta 2 MB (más grande responde 413). Un parámetro desconocido o
+        repetido responde 400 `ENTRADA_INVALIDA`.
+      x-permiso: POBLACION_REGISTRAR
+      parameters:
+        - $ref: "#/components/parameters/AnioImportacionPoblacion"
+        - $ref: "#/components/parameters/AsignacionesPoblacion"
+      requestBody:
+        required: true
+        content:
+          application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+            schema: { type: string, format: binary }
+      responses:
+        "200":
+          description: La vista previa, con sus errores y avisos
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PoblacionVistaPrevia" }
+        "400": { $ref: "#/components/responses/ImportacionPoblacionEntradaInvalida" }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "403": { $ref: "#/components/responses/SinPermiso" }
+        "413": { $ref: "#/components/responses/ArchivoDemasiadoGrande" }
+        "415": { $ref: "#/components/responses/TipoDeArchivoNoAdmitido" }
+        "422":
+          description: El archivo no es un `.xlsx` legible (`ARCHIVO_INVALIDO`) o el año no tiene meses en el calendario (`ANIO_SIN_PERIODOS`)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              examples:
+                archivo:
+                  value:
+                    error: { codigo: ARCHIVO_INVALIDO, mensaje: El archivo no es un Excel (.xlsx) que se pueda leer. }
+                anio:
+                  value:
+                    error: { codigo: ANIO_SIN_PERIODOS, mensaje: El año 2019 no está en el calendario de periodos. }
+
+  /poblaciones-objetivo/importaciones:
+    post:
+      tags: [Catálogos]
+      summary: Importar el Excel de población
+      description: |
+        Vuelve a leer y revisar el mismo archivo que la vista previa, con las mismas reglas y las mismas
+        `asignaciones`, y guarda **todo o nada**. Con un solo error responde 422 `IMPORTACION_CON_ERRORES`, con los
+        errores generales y las filas con error, y no escribe nada.
+
+        Sin errores, en una sola transacción, crea o corrige la población del año de cada municipio en los 15
+        grupos del archivo, con la misma lógica que `PUT /poblaciones-objetivo/{municipioId}/{anio}`: los grupos
+        que el archivo no trae (`NACIDOS_VIVOS`, `1_A_MENOR_2`, `4_ANIOS`, `1_A_5`, `EMBARAZADAS`) no cambian y
+        nunca se borra una fila. `fuente` se aplica a los grupos del archivo; si no viene, una fila nueva queda sin
+        fuente y una existente conserva la suya.
+
+        Bitácora (`entidad = poblacion_objetivo`, módulo `CONFIGURACION`): una fila `CREAR` por grupo creado y una
+        `ACTUALIZAR` por grupo cuya cantidad o fuente cambió. Una importación sin cambios responde 200 sin
+        registrar nada.
+      x-permiso: POBLACION_REGISTRAR
+      parameters:
+        - $ref: "#/components/parameters/AnioImportacionPoblacion"
+        - $ref: "#/components/parameters/AsignacionesPoblacion"
+        - name: fuente
+          in: query
+          required: false
+          description: Opcional, hasta 150 caracteres; se recortan los espacios y vacío pasa a null
+          schema: { type: string, maxLength: 150, example: Poblacion 2026 DDRISS SAN MARCOS.xlsx }
+      requestBody:
+        required: true
+        content:
+          application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+            schema: { type: string, format: binary }
+      responses:
+        "200":
+          description: Cuántos grupos se crearon, se corrigieron y quedaron igual
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ImportacionPoblacion" }
+        "400": { $ref: "#/components/responses/ImportacionPoblacionEntradaInvalida" }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "403": { $ref: "#/components/responses/SinPermiso" }
+        "409":
+          description: Otro guardado de la misma población ocurrió al mismo tiempo
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example:
+                error: { codigo: POBLACION_EN_CONFLICTO, mensaje: Otra persona guardó esta población al mismo tiempo. Vuelva a intentarlo. }
+        "413": { $ref: "#/components/responses/ArchivoDemasiadoGrande" }
+        "415": { $ref: "#/components/responses/TipoDeArchivoNoAdmitido" }
+        "422":
+          description: |
+            El archivo tiene algún error (`IMPORTACION_CON_ERRORES`, con `errores` y `filas`), no es un `.xlsx`
+            legible (`ARCHIVO_INVALIDO`) o el año no tiene meses en el calendario (`ANIO_SIN_PERIODOS`)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorImportacionPoblacion" }
+              examples:
+                conErrores:
+                  value:
+                    error: { codigo: IMPORTACION_CON_ERRORES, mensaje: El archivo tiene errores. Corríjalos y vuelva a revisarlo. }
+                    errores: [{ fila: null, columna: null, mensaje: Falta el municipio Ayutla. }]
+                    filas:
+                      - fila: 9
+                        nombreEnArchivo: SN MARCOS
+                        municipio: null
+                        sinReconocer: true
+                        errores: [{ fila: 9, columna: B, mensaje: "No se reconoce el municipio «SN MARCOS»: elíjalo." }]
+                archivo:
+                  value:
+                    error: { codigo: ARCHIVO_INVALIDO, mensaje: El archivo no es un Excel (.xlsx) que se pueda leer. }
+                anio:
+                  value:
+                    error: { codigo: ANIO_SIN_PERIODOS, mensaje: El año 2019 no está en el calendario de periodos. }
 
   # ---------------------------------------------------------------- Configuración (MongoDB)
   /dimensiones:
@@ -6394,6 +6543,22 @@ components:
       schema: { type: string }
 
   parameters:
+    AnioImportacionPoblacion:
+      name: anio
+      in: query
+      required: true
+      description: Año al que se importa (el elegido en la pestaña Población); debe tener meses en el calendario
+      schema: { type: integer, example: 2026 }
+    AsignacionesPoblacion:
+      name: asignaciones
+      in: query
+      required: false
+      description: |
+        Objeto JSON (codificado en la URL) que asigna un municipio a cada fila del Excel cuyo nombre no se
+        reconoció: `{"9": 7}` (la fila 9 es el municipio de id 7). Solo vale para esa carga y no se guarda. Una
+        fila que no existe o que ya se reconoció, o un municipio inactivo, de otro departamento o el `9999`,
+        responden 400. Un municipio que ya está en otra fila da el error de municipio repetido en esa fila.
+      schema: { type: string, example: '{"9":7}' }
     Id:
       name: id
       in: path
@@ -6625,6 +6790,38 @@ components:
           schema: { $ref: "#/components/schemas/Error" }
           example:
             error: { codigo: CUERPO_DEMASIADO_GRANDE, mensaje: El cuerpo de la solicitud es demasiado grande. }
+    ImportacionPoblacionEntradaInvalida:
+      description: anio ausente o no entero, asignaciones o fuente inválidas, o un parámetro desconocido o repetido
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          examples:
+            anio:
+              value:
+                error: { codigo: ENTRADA_INVALIDA, mensaje: anio debe ser un número entero. }
+            asignaciones:
+              value:
+                error: { codigo: ENTRADA_INVALIDA, mensaje: La fila 9 no necesita asignación. }
+            fuente:
+              value:
+                error: { codigo: ENTRADA_INVALIDA, mensaje: La fuente admite hasta 150 caracteres. }
+            desconocido:
+              value:
+                error: { codigo: ENTRADA_INVALIDA, mensaje: "Parámetro no permitido: municipioId." }
+    ArchivoDemasiadoGrande:
+      description: El archivo pasa de 2 MB
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example:
+            error: { codigo: CUERPO_DEMASIADO_GRANDE, mensaje: El cuerpo de la solicitud es demasiado grande. }
+    TipoDeArchivoNoAdmitido:
+      description: El `Content-Type` no es el de un Excel `.xlsx`
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example:
+            error: { codigo: TIPO_DE_ARCHIVO_NO_ADMITIDO, mensaje: "El archivo debe ser un Excel (.xlsx)." }
     NoAutenticado:
       description: |
         Falta el token, no es válido, no tiene `sid`, o su cuenta o su sesión no existen (NO_AUTENTICADO);
@@ -7951,6 +8148,111 @@ components:
           description: Por código de grupo, un entero de 0 a 9 999 999. Al menos un grupo.
           additionalProperties: { type: integer, minimum: 0, maximum: 9999999 }
           example: { MENOR_1: 1450, 4_ANIOS: 1378 }
+
+    ErrorDeImportacionPoblacion:
+      type: object
+      description: Un error de la lectura del Excel; `fila` y `columna` son las del Excel, null en un error general
+      properties:
+        fila: { type: integer, nullable: true, example: 12 }
+        columna: { type: string, nullable: true, description: Letra de la columna, example: D }
+        mensaje: { type: string, example: "La cantidad de «1 a 4» debe ser un número entero entre 0 y 9,999,999." }
+
+    MunicipioImportacionPoblacion:
+      type: object
+      properties:
+        id: { type: integer, example: 1 }
+        codigoIne: { type: string, example: "1201" }
+        nombre: { type: string, example: San Marcos }
+
+    FilaImportacionPoblacion:
+      type: object
+      properties:
+        fila: { type: integer, description: Número de fila del Excel, example: 7 }
+        nombreEnArchivo: { type: string, example: SAN MARCOS }
+        municipio:
+          allOf: [{ $ref: "#/components/schemas/MunicipioImportacionPoblacion" }]
+          nullable: true
+          description: null si el nombre no se reconoce y no viene en `asignaciones`
+        sinReconocer: { type: boolean, description: El nombre no se reconoció (aunque se haya asignado), example: false }
+        asignado: { type: boolean, description: El municipio viene de `asignaciones`, example: false }
+        grupos:
+          type: object
+          description: Por código de grupo, las cantidades que se leyeron
+          additionalProperties:
+            type: object
+            properties:
+              cantidad: { type: integer, nullable: true, description: null si la celda tiene un error, example: 870 }
+              anterior:
+                type: integer
+                nullable: true
+                description: La cantidad registrada hoy para el municipio, el año y el grupo; null si no hay o la fila no tiene municipio
+                example: 1450
+          example:
+            MENOR_1: { cantidad: 870, anterior: 1450 }
+            1_A_4: { cantidad: 3655, anterior: null }
+        errores:
+          type: array
+          items: { $ref: "#/components/schemas/ErrorDeImportacionPoblacion" }
+
+    PoblacionVistaPrevia:
+      type: object
+      properties:
+        anio: { type: integer, example: 2026 }
+        anioDelArchivo: { type: integer, nullable: true, description: El año del título («POBLACION AAAA»), null si no tiene, example: 2026 }
+        grupos:
+          type: array
+          description: Los 15 grupos que trae el archivo, en el orden de `clasificacion_poblacion`
+          items: { $ref: "#/components/schemas/GrupoPoblacion" }
+        columnasIgnoradas:
+          type: array
+          items: { type: string }
+          example: [Embarazos Esperados]
+        filas:
+          type: array
+          items: { $ref: "#/components/schemas/FilaImportacionPoblacion" }
+        municipiosSinFila:
+          type: array
+          description: Municipios del departamento que ninguna fila trae; son las opciones para asignar una fila sin reconocer
+          items: { $ref: "#/components/schemas/MunicipioImportacionPoblacion" }
+        errores:
+          type: array
+          description: Errores generales (encabezados, municipios que faltan)
+          items: { $ref: "#/components/schemas/ErrorDeImportacionPoblacion" }
+        avisos:
+          type: array
+          items: { type: string }
+          example: [El título del archivo dice 2025 y se importa a 2026.]
+        resumen:
+          type: object
+          description: Grupos que se crearían, cambiarían o quedarían iguales (solo tiene sentido sin errores)
+          properties:
+            nuevos: { type: integer, example: 390 }
+            cambian: { type: integer, example: 60 }
+            iguales: { type: integer, example: 0 }
+
+    ImportacionPoblacion:
+      type: object
+      properties:
+        anio: { type: integer, example: 2026 }
+        creados: { type: integer, example: 390 }
+        actualizados: { type: integer, example: 60 }
+        sinCambios: { type: integer, example: 0 }
+
+    ErrorImportacionPoblacion:
+      type: object
+      description: El error común; con `IMPORTACION_CON_ERRORES` trae además los errores generales y las filas con error
+      properties:
+        error:
+          type: object
+          properties:
+            codigo: { type: string, example: IMPORTACION_CON_ERRORES }
+            mensaje: { type: string, example: El archivo tiene errores. Corríjalos y vuelva a revisarlo. }
+        errores:
+          type: array
+          items: { $ref: "#/components/schemas/ErrorDeImportacionPoblacion" }
+        filas:
+          type: array
+          items: { $ref: "#/components/schemas/FilaImportacionPoblacion" }
 
     TextoCodigoDimension:
       type: string

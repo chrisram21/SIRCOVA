@@ -39,3 +39,4 @@ tags: ["spec", "modulo/configuracion", "origen/historia"]
 - [[SPEC 63]] — HU-46 Agrupar el informe por una dimensión · *Implementado*
 - [[SPEC 75]] — Ajustes de diseño: marcas de dimensiones, tabla de Usuarios, filtros sin aplicar y formularios centrados · *Implementado*
 - [[SPEC 81]] — Importar la producción histórica de los Excel del 5C · *Aprobado*
+- [[SPEC 82]] — Importar la población desde Excel · *Implementado*

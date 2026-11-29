@@ -1049,7 +1049,22 @@ INSERT INTO clasificacion_poblacion (codigo, descripcion) VALUES
  ('4_ANIOS',       'Niñas y niños de 4 años'),
  ('1_A_5',         'De 1 a menos de 6 años'),
  ('MEF_15_49',     'Mujeres de 15 a 49 años'),
- ('EMBARAZADAS',   'Mujeres embarazadas esperadas');
+ ('EMBARAZADAS',   'Mujeres embarazadas esperadas'),
+ -- Columnas del Excel de población de Estadística (SPEC 82, HU-14). 10_14 se
+ -- llama como el valor de grupo_edad que ya usa VPH.
+ ('1_A_4',           'De 1 a 4 años'),
+ ('5_A_9',           'De 5 a 9 años'),
+ ('10_14',           'De 10 a 14 años'),
+ ('15_A_19',         'De 15 a 19 años'),
+ ('20_A_24',         'De 20 a 24 años'),
+ ('25_A_39',         'De 25 a 39 años'),
+ ('40_A_49',         'De 40 a 49 años'),
+ ('50_A_59',         'De 50 a 59 años'),
+ ('60_A_MAS',        'De 60 años y más'),
+ ('TOTAL',           'Población total'),
+ ('MUJERES_10_A_54', 'Mujeres de 10 a 54 años'),
+ ('TOTAL_MUJERES',   'Total de mujeres'),
+ ('TOTAL_HOMBRES',   'Total de hombres');
 
 -- Permisos (v0.6). Solo se siembran los que el diseño ya fija; el resto se
 -- define con el backend.
