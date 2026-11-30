@@ -25,6 +25,8 @@ tags: ["spec", "modulo/produccion", "origen/retroalimentacion"]
 - [[SPEC 13]] — Catálogo territorial: consulta de municipios y gestión de distritos de salud · *Implementado*
 - [[SPEC 15]] — Gestión de vacunas y dosis · *Implementado*
 - [[SPEC 18]] — Catálogo de dimensiones de desagregación · *Implementado*
+- [[SPEC 19]] — Borradores del esquema de captura de una vacuna · *Implementado*
+- [[SPEC 20]] — Publicar versiones del esquema de captura y su historial · *Implementado*
 - [[SPEC 70]] — HU-54 Consultar la auditoría · *Implementado*
 
 ## Lo usan

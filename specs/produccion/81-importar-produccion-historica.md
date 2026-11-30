@@ -3,7 +3,7 @@
 > **Estado:** Aprobado
 > **Historia:** ninguna (decisión del equipo del 2026-11-26 para la puesta en producción)
 > **Origen:** retroalimentacion
-> **Depende de:** SPEC 05, SPEC 13, SPEC 15, SPEC 18 y SPEC 70
+> **Depende de:** SPEC 05, SPEC 13, SPEC 15, SPEC 18, SPEC 19, SPEC 20 y SPEC 70
 > **Fecha:** 2026-11-26
 > **Objetivo:** Que los desarrolladores carguen una sola vez, con un script fuera de la aplicación, la producción mensual de los tres Excel del 5C (población propia, total y cobertura) en una tabla nueva `produccion_historica`, para que la DDRISS empiece a usar el sistema con sus datos reales anteriores.
 
@@ -30,9 +30,9 @@ Cada hoja (enero a diciembre y «consolidado») tiene una fila por municipio (12
 - Las columnas sin vacuna, dosis o dimensión en el catálogo se dan de alta antes de importar, desde las pantallas de Vacunas (SPEC 15) y Dimensiones (SPEC 18), después de validarlas con la DDRISS.
 - Hay dos specs: este (tabla, archivos y carga) y otro posterior para que indicadores, informes, Producción y el mapa lean el histórico.
 
-## Pausa (2026-11-26, actualizada el 2026-11-27)
+## Pausa (2026-11-26, actualizada el 2026-11-29)
 
-**El spec está en pausa después del paso 2**, a la espera de las respuestas de la DDRISS y las decisiones del equipo de abajo. El 2026-11-27 llegaron los Excel nuevos de 2026 y el paso 2 se repitió con ellos.
+**El spec está en pausa antes del paso 3.** Los pasos 1, 2 y 4 a 6 están hechos. El 3 y el 7 esperan las respuestas que faltan de la DDRISS y las altas de catálogo. El 2026-11-27 llegaron los Excel nuevos de 2026 y el paso 2 se repitió con ellos. El 2026-11-29 la DDRISS respondió las preguntas pendientes (abajo).
 
 **Hecho:**
 
@@ -44,34 +44,84 @@ Cada hoja (enero a diciembre y «consolidado») tiene una fila por municipio (12
   - Hay 43 encabezados con datos que piden altas o una decisión.
   - El catálogo de la base de prueba es igual a la semilla: todavía no hay altas.
 - `.gitignore` con `backend/scripts/historico/datos/`.
+- Pasos 4 a 6 completos (2026-11-28): `importador.js`, `importar.mjs`, `tests/historico.test.js`, `README.md` y las notas.
 
-**Solo en la máquina de Chris (fuera de git):** `backend/scripts/historico/datos/GUIA-UNION-EXCEL.md`, que es la guía para unir los Excel, y `datos/correspondencia-pendientes-2026.md`, con el detalle de cada encabezado pendiente. Lo esencial de los dos está en este spec.
+**Solo en la máquina de Chris (fuera de git):** `backend/scripts/historico/datos/GUIA-UNION-EXCEL.md`, que es la guía para unir los Excel, y `datos/correspondencia-pendientes-2026.md`, con el detalle de cada encabezado pendiente. Lo esencial de los dos está en este spec. El SPEC 82 los subió a `main` por error (`7dfb78f`), porque la regla del `.gitignore` solo estaba en esta rama. Esta rama los saca de git, aunque siguen en el historial.
 
-**Lo que falta decidir.** Cada pregunta trae su propuesta. Las cifras son las dosis de enero a octubre de 2026, en el orden Excel 1 · Excel 2 · Excel 3.
+**Respuestas de la DDRISS (reunión del 2026-11-29).** Las cifras son las dosis de enero a octubre de 2026, en el orden Excel 1 · Excel 2 · Excel 3.
 
-Con la DDRISS:
+1. **Campaña.** Las dosis de campaña de SPR y SR por edad (dosis cero y grupos priorizados), y las de neumococo 13 y 23 valente, se importan, pero **no cuentan para la cobertura regular**, porque se dan por temporadas. Son 57 513 · 58 762 · 59 113 solo en SPR y SR.
+2. **Columnas a la derecha de Varicela.** Se importan y se suman en el consolidado que genera el sistema. La DDRISS no las sumaba en su hoja «consolidado», pero pidió que nosotros sí. En el informe de incongruencias, la diferencia con su «consolidado» en esas columnas se anota como esperada, no como error.
+3. **«Pentavalente» es un error del título.** La Pentavalente dejó de aplicarse en 2025, y desde finales de 2025 y principios de 2026 se usa Hexavalente: las columnas «Pentavalente» de 2026 son Hexavalente. Se confirma la decisión C y no se da de alta una vacuna Pentavalente.
+4. **SPR:**
+   - «1 a < 2 años · SPR» es **dosis única** (`D1` «Dosis única», `1_A_MENOR_2`; decisión F).
+   - «SPR Ref. 1 año» (18 meses) es el **primer refuerzo** (`R1`, `1_A_MENOR_2`).
+   - «SPR Ref. 2 a 6» es el **segundo refuerzo** (`R2`, `1_A_5`).
+   - «SPR (2 a < 6 años)» de la sección «De 1 a < 6 años» es **recuperación**: la persona se vacunó fuera del rango de edad de la vacuna.
+5. **Columnas sin dosis:** son **dosis única** en todos los casos y se guardan en la `D1` de cada vacuna (decisión F): VPH niñas y niños, TDAP, SR, Influenza adulto y neumococo de campaña (47 109 · 48 438 · 48 128).
+6. **TDAP.** La columna suelta es de **embarazadas y personal de salud**, juntos en una sola columna: no se puede separar ni llevar `estado_embarazo`. El TDAP de 10 años es un grupo aparte, distinto de `10_14`.
+7. **Td «Otros grupos de edad»:** son **hombres de 15 años en adelante** (15 168 · 16 015 · 16 064).
+8. **Hexavalente aparte.** El bloque de Hexavalente del final de la hoja y el «Hexavalente/ Esquema acelerado» son **Hexavalente de 7 a 15 años**, una desagregación aparte (670 · 691 · 670).
+9. **Recuperación (esquema atrasado).**
+   - La sección «De 1 a < 6 años» (OPV, Hexavalente, DPT y SPR de 2 a < 6) es el esquema de recuperación.
+   - «HEXA R1 Esquema atrasado», «HEPATITIS B esquema atrasado» y «TD Esquema atrasado» son lo mismo: primeros refuerzos de atrasados que la estadígrafa anotó en otro apartado.
 
-1. **¿Las dosis de campaña cuentan para la cobertura regular?** Son SPR y SR por edad, dosis cero y grupos priorizados: 57 513 · 58 762 · 59 113. Propuesta: no cuentan, se cargan separadas.
-2. **¿Qué cuenta cada columna de SPR?** Son «1 a < 2 años · SPR», «SPR Ref. 1 año», «SPR Ref. 2 a 6» y «SPR (2 a < 6 años)»: 34 552 · 35 174 · 34 941. Las dos primeras quedarían como la misma vacuna, dosis y grupo. Propuesta: SPR de 1 a < 2 es la 1.ª dosis y SPR Ref. 2 a 6 la 2.ª; la DDRISS aclara «SPR Ref. 1 año».
-3. **Si el 5C no dice la dosis, ¿es la 1.ª?** Aplica a VPH niñas y niños, TDAP, SR, Influenza adulto y neumococo de campaña: 47 109 · 48 438 · 48 128. Propuesta: sí, como regla única.
-4. **¿A quién es la columna «TDAP» suelta, y el TDAP de 10 años va en el grupo 10 a 14?** Son 30 252 · 30 660 · 30 614. Propuesta: la suelta es de embarazadas; la de 10 años va en `10_14`, separada por sexo.
-5. **¿Qué edades cubre «Td · Otros grupos de edad»?** Son 15 168 · 16 015 · 16 064. Propuesta: un solo grupo «Otros grupos de edad».
-6. **¿Qué cuenta el bloque aparte «Hexavalente» (1.ª, 2.ª, 3.ª y R1) y el «Hexavalente/ Esquema acelerado»?** El bloque aparece en enero y en octubre, además de la columna principal de Hexavalente < 1 año. El acelerado solo aparece en octubre. Son 670 · 691 · 670. En enero, el Excel 1 y el 3 escriben mal sus encabezados («OPV», «HEXAVALENTE», «R1 · 8»), y se reconocen por su lugar. Propuesta: el bloque es Hexavalente de niños que pasan de Pentavalente (falta el grupo de edad), y el acelerado se distingue como el esquema atrasado (A).
+**Segunda ronda de respuestas (2026-11-29):**
 
-Del equipo:
+10. El SPR de 2 a < 6 de recuperación es **dosis única** (`D1`, `1_A_5`).
+11. La Hepatitis B del esquema atrasado es dosis única y el archivo no le da rango de edad: solo se suma. El Td del esquema atrasado es la **1.ª dosis de Td**.
+12. **La recuperación sí cuenta para la cobertura.**
+13. **Hexavalente de 7 a 15.**
+    - En enero, «OPV» y «HEXAVALENTE» del Excel 1 y el 3 son un error de la plantilla: son la 2.ª y la 3.ª dosis, como dice el Excel 2.
+    - En octubre, «Hexavalente · R1» y «Esquema acelerado» son los dos Hexavalente de 7 a 15.
 
-- **A. Campaña, esquema atrasado y esquema acelerado.** Propuesta: una dimensión nueva `estrategia` (REGULAR, CAMPANIA, ESQUEMA_ATRASADO y, si la pregunta 6 lo confirma, ESQUEMA_ACELERADO) que solo llevan esas columnas. El spec de lecturas excluye de la cobertura lo que no es REGULAR. No se recomiendan vacunas aparte, porque parten los informes.
-- **B. Grupos de edad nuevos en `grupo_edad`:** 6 a 11 meses, 2 a 3, 2 a 7, 2 a 10, 7 a 11, 7 a 16, 11 a 15, 16 a 49, menores de 10, otros grupos y grupos priorizados.
-- **C. «Pentavalente» pasa a Hexavalente** (34 497 · 35 210 · 34 406), porque es la misma columna del 5C. En la mayoría de los meses es la columna principal de < 1 año.
+**Decisiones del equipo (actualizadas el 2026-11-29):**
+
+- **A. Dimensión nueva `estrategia` (actualizada el 2026-11-29)** con `REGULAR` y `CAMPANIA`. Solo la llevan las columnas de campaña: SPR y SR por edad, y neumococo 13 y 23 valente en sus tres variantes de encabezado. El spec de lecturas excluye `CAMPANIA` de la cobertura regular.
+  - La recuperación cuenta para la cobertura (respuesta 12) y se distingue con el grupo `1_A_5`, como en los reportes, así que no lleva `estrategia`.
+  - El Hexavalente de 7 a 15 y el esquema acelerado se distinguen por su grupo de edad.
+  - No se usan vacunas aparte, porque parten los informes.
+- **Hepatitis B y Td de recuperación (2026-11-29):** la Hepatitis B del esquema atrasado se suma en `HEPB · UNICA`, sin dimensiones, y el Td en `TD · D1`, sin grupo de edad.
+- **B. Grupos de edad nuevos en `grupo_edad`:**
+  - de campaña: 6 a 11 meses, 2 a 7, 2 a 10, 11 a 15, 16 a 49 y grupos priorizados;
+  - Influenza pediátrica: 2 a 3;
+  - OPV e IPV: 7 a 11, 7 a 16 y 11 a 16;
+  - TDAP y Td: menores de 10;
+  - de las respuestas: 7 a 15 (Hexavalente), 10 años (TDAP), hombres de 15 y más (Td) y embarazadas y personal de salud (TDAP).
+- **C. «Pentavalente» pasa a Hexavalente** (34 497 · 35 210 · 34 406). Lo confirmó la DDRISS (respuesta 3).
 - **D.** La columna que solo dice «IPV» se toma como 1.ª dosis (74 · 0 · 74). «HEXAVAÑENTE 18 MESES» se deja fuera, con el motivo anotado en el informe (13 en cada Excel). «SR 2DA.» ya no tiene datos.
+- **E. Columnas de recuperación repetidas (confirmada el 2026-11-29).** «HEXA R1 Esquema atrasado» da la misma vacuna, dosis y dimensiones que el Hexavalente R1 de la sección «De 1 a < 6 años», y la revisión del importador la rechazaría como fila repetida. Por eso la unión suma las dos columnas en una fila y lo anota en el informe. Se hace lo mismo con Hepatitis B y Td si caen en la misma combinación.
+- **F. Dosis nuevas y SPR (confirmada el 2026-11-29, va en este spec):**
+  - **La «dosis única» de la DDRISS se guarda en la `D1` de cada vacuna, y no se agrega `UNICA`** (corregido el 2026-11-29, al empezar el 2b). El SPEC 15 (`revisarCombinacion` en `catalogos/vacunas.service.js`) no deja combinar `UNICA` con dosis numeradas, aunque estén inactivas, y las siete vacunas ya tienen `D1`.
+  - SPR:
+    - `D1` pasa a llamarse «Dosis única» (el código no cambia, regla 6);
+    - se agregan `R1` «Primer refuerzo» y `R2` «Segundo refuerzo»;
+    - `D2` se desactiva, sin borrarse;
+    - `D1` pasa a completar el esquema, como lo calcula `queCompletaEsquema`.
+  - VPH, TDAP, SR, INFLU_EST, NEUMO13 y NEUMO23 no cambian: lo que el 5C no numera va en su `D1`.
+  - Se hace con un script idempotente, `17_catalogo_historico_mysql.sql`, y también en la semilla del `01`. La base de producción será nueva y se crea con el `01`, así que un alta desde las pantallas en Aiven no llegaría a producción.
+  - La trazadora (SPR `D1`), `red_trazadora` y `COB_ANUAL_SPR1` no cambian.
+  - Se publica la **versión 2 del esquema de captura de SPR**:
+    - «De 1 a < 2 años»: `D1` y `R1`;
+    - «De 1 a < 6 años» (recuperación): `D1` y `R2`.
+
+    Es nacional, como la v1, y entra VIGENTE el 2026-12-01; la v1 pasa a HISTORICO hasta el 2026-11-30 (regla 5). Como usa `D2`, ya no se puede volver a publicar. Administración no la puede publicar: un borrador siempre es de la DDRISS del usuario y publicarlo solo reemplaza el vigente de esa DDRISS, así que la v1 nacional seguiría VIGENTE con `D2` inactiva. Por eso la publica un script, como las demás semillas nacionales.
+- **G. Altas de dimensiones (2026-11-29).** Se hacen con un script idempotente de MongoDB y en la semilla del `02`, por la misma razón que F.
+  - **Valores nuevos de `grupo_edad`:** un código por rango de edad (los encabezados con el mismo rango comparten código).
+  - **Dimensiones `CATEGORICA` nuevas:**
+    - `estrategia`, con `REGULAR` y `CAMPANIA`;
+    - `grupo_destino`, con `PRIORIZADOS` (los grupos priorizados de la campaña de SPR y SR) y `EMBARAZADAS_PERSONAL_SALUD` (la TDAP suelta).
+  - El Td de «Otros grupos de edad» va con `grupo_edad=15_A_MAS` y `sexo=M`.
+  - **Los valores nuevos de `grupo_edad` también van en `clasificacion_poblacion`**, como exige el SPEC 18 (`dimensiones.service.js`).
+    - La columna nueva `clasificacion_poblacion.en_poblacion` (`BOOLEAN`, por omisión `TRUE`) los deja en `FALSE`, y la pestaña «Población» solo lista los que están en `TRUE`.
+    - Se agrega a la v0.13, que todavía no está en `main`.
 
 **Para retomar:**
 
-1. Llevar las preguntas 1 a 6 a la DDRISS y tomar las decisiones A a D.
-2. Hacer las altas de catálogo que se decidan, desde las pantallas, y pasar las respuestas a `columnas-5c-2026.json`: quitar los `por_confirmar` y agregar las columnas pendientes.
-3. Seguir con el paso 3 (unión) con los mismos Excel. Los pasos 4 a 6 (importador, pruebas y `README.md`) no dependen de los Excel y se pueden adelantar.
+1. Hacer el paso 2b (catálogo, esquema de SPR e indicador) y pasar las respuestas a `columnas-5c-2026.json`: quitar los `por_confirmar` y agregar las columnas pendientes.
+2. Seguir con el paso 3 (unión) con los mismos Excel, y después con el paso 7.
 
-**Relación con HU-14:** la importación de la población (HU-14) se queda pendiente y va en su propio spec, dentro del sistema. No comparte código con este.
+**Relación con HU-14:** la importación de la población (HU-14) ya está hecha en el SPEC 82, dentro del sistema. No comparte código con este.
 
 ## Alcance
 
@@ -88,8 +138,19 @@ Del equipo:
 - La acción `IMPORTAR_HISTORICO` en `ACCIONES` (`auditoria.service.js`) y su etiqueta en `frontend/src/paginas/auditoria/auditoria.js`.
 - Pruebas: `backend/tests/historico.test.js` (nuevo).
 - Tarea única de Claude: unir los Excel de 2026 en `datos/historico-2026.json` y escribir `datos/incongruencias-2026.md`.
-- Altas de catálogo que pidan las columnas sin correspondencia, desde las pantallas, después de validarlas con la DDRISS.
-- En Aiven, con autorización: correr el `15`, limpiar los reportes de prueba de los meses que se importan y correr el importador.
+- Altas de catálogo que piden las columnas sin correspondencia, validadas con la DDRISS (decisiones F y G):
+  - `backend/db/17_catalogo_historico_mysql.sql` (nuevo, idempotente):
+    - SPR `D1` como «Dosis única», `R1` y `R2` nuevas, `D2` inactiva y `D1` como la dosis que completa el esquema;
+    - la columna `clasificacion_poblacion.en_poblacion`;
+    - los grupos nuevos de `clasificacion_poblacion`, con `en_poblacion = FALSE`;
+  - lo mismo en el `01`, con las dosis y los grupos agregados al final para no mover los `id`;
+  - `listarGrupos` (`catalogos/poblacion.service.js`) lista solo los grupos con `en_poblacion = TRUE`. Esos son los que muestran la pestaña «Población», su diálogo y la importación del SPEC 82;
+  - `backend/db/18_dimensiones_historico_mongo.js` (nuevo, idempotente, como el `13`): los valores nuevos de `grupo_edad` y las dimensiones `estrategia` y `grupo_destino`, y lo mismo en la semilla del `02`.
+- Esquema de captura de SPR versión 2 (decisión F):
+  - `backend/db/19_esquema_spr_v2_mongo.js` (nuevo, idempotente, como el `13`): en una transacción de MongoDB, la v1 nacional pasa a HISTORICO y entra la v2 nacional, igual que al publicar (SPEC 20), sin fila en la bitácora (como el `04` y el `13`);
+  - la semilla de prueba `04` se ajusta igual (v1 en HISTORICO y v2 VIGENTE).
+- Las pruebas existentes que dependan de SPR `D1` se ajustan, sin desactivarlas.
+- En Aiven y Atlas, con autorización: correr el `15`, el `17` y el `18`, limpiar los reportes de prueba de los meses que se importan y correr el importador.
 - Notas en `backend/src/modulos/produccion/CLAUDE.md` y `backend/CLAUDE.md`.
 
 **No entra (para otros specs):**
@@ -101,11 +162,25 @@ Del equipo:
 - Guardar la correspondencia en MongoDB o editarla desde la aplicación.
 - Corregir los datos de los Excel: solo se informan.
 - Años anteriores a 2026 (no hay archivos todavía). El importador los acepta cuando lleguen, con su propia correspondencia.
-- Cambiar `reporte_produccion`, `detalle_produccion`, las vistas, los estados del reporte o MongoDB.
+- Cambiar `reporte_produccion`, `detalle_produccion`, las vistas, los estados del reporte o las colecciones de MongoDB (su estructura y sus validadores).
+- Los esquemas de captura de las demás vacunas: solo cambia el de SPR.
 
 ## Modelo de datos
 
-Este spec **agrega dos tablas a MySQL** (modelo v0.13). No cambia las demás tablas, las vistas ni MongoDB.
+Este spec **agrega dos tablas a MySQL** (modelo v0.13) y la columna `clasificacion_poblacion.en_poblacion`. No cambia las demás tablas, las vistas ni la estructura de MongoDB. Además agrega **filas de catálogo** (decisiones F y G): dos dosis de SPR en `dosis` (y el nombre y la marca de dos más), valores en `catalogo_dimensiones` y el esquema de SPR versión 2.
+
+### Catálogo nuevo (decisiones F y G)
+
+| Dónde | Qué |
+|---|---|
+| `dosis` (solo SPR) | `D1` se llama «Dosis única» y completa el esquema (sigue siendo la trazadora). `R1` «Primer refuerzo» y `R2` «Segundo refuerzo» son nuevas, con el orden siguiente al mayor. `D2` queda con `activa = FALSE` y sin `completa_esquema`. |
+| `grupo_edad` y `clasificacion_poblacion` (`en_poblacion = FALSE`) | `6_A_11_MESES` (6–12 meses), `2_A_3` (24–48), `2_A_7` (24–96), `2_A_10` (24–132), `7_A_10` (84–132, OPV 7 < 11), `7_A_15` (84–192: Hexavalente 7 a 15, OPV 7 > 16 e IPV 7 < 16), `11_A_15` (132–192: SPR y SR 11 a 15, IPV 11 < 16), `16_A_49` (192–600), `MENOR_10` (0–120), `10_ANIOS` (120–132) y `15_A_MAS` (180–1200, con tope de 100 años porque la regla pide edad máxima). Rangos en meses, con el máximo excluido, como `10_14` (120–180). |
+| `estrategia` (nueva, `CATEGORICA`) | `REGULAR` y `CAMPANIA`. |
+| `grupo_destino` (nueva, `CATEGORICA`) | `PRIORIZADOS` y `EMBARAZADAS_PERSONAL_SALUD`. |
+| `clasificacion_poblacion.en_poblacion` (columna nueva) | `BOOLEAN NOT NULL DEFAULT TRUE`. En `FALSE`, el grupo existe para el catálogo de dimensiones pero no se lista en «Población». |
+| Esquema de SPR v2 | «De 1 a < 2 años»: `D1` y `R1`. «De 1 a < 6 años»: `D1` y `R2`. |
+
+Los grupos que no son un rango de edad («grupos priorizados», «embarazadas y personal de salud») van en `grupo_destino`, no en `grupo_edad`.
 
 ```sql
 -- Una fila por cada vez que se corre el importador con --escribir.
@@ -272,6 +347,12 @@ Si algo falla, se deshace todo.
 backend/
 ├── db/01_modelo_relacional_mysql.sql              ← importacion_historica y produccion_historica
 ├── db/15_produccion_historica_mysql.sql           ← nuevo, idempotente
+├── db/17_catalogo_historico_mysql.sql             ← nuevo, idempotente: dosis de SPR, en_poblacion y grupos nuevos
+├── db/18_dimensiones_historico_mongo.js           ← nuevo, idempotente: grupo_edad nuevos, estrategia y grupo_destino
+├── db/01, db/02                                   ← lo mismo en las semillas (01 con en_poblacion)
+├── src/modulos/catalogos/poblacion.service.js     ← listarGrupos solo con en_poblacion = TRUE
+├── db/19_esquema_spr_v2_mongo.js                 ← esquema nacional de SPR v2 (nuevo)
+├── db/04                                          ← esquema de SPR v2 (datos de prueba)
 ├── scripts/historico/
 │   ├── README.md                                  ← nuevo
 │   ├── columnas-5c-2026.json                      ← nuevo
@@ -292,6 +373,16 @@ docs/base-de-datos/CONTEXTO BD.md                  ← v0.13
 
 1. **Modelo.** Las dos tablas en el `01` y en `15_produccion_historica_mysql.sql`, y la v0.13 en `CONTEXTO BD.md`. **Pedir autorización antes de correr el `15`** en la base de prueba. Comprobación: correrlo dos veces no da error, y `SHOW CREATE TABLE` muestra las dos tablas con sus llaves.
 2. **Correspondencia y altas.** Claude lee los encabezados de todas las hojas de los tres Excel de 2026 y arma `columnas-5c-2026.json` con las columnas que ya tienen vacuna, dosis y dimensión. También arma la lista de las que piden altas en el catálogo. El equipo la revisa y la valida con la DDRISS, y hace las altas desde las pantallas de Vacunas y Dimensiones. Comprobación: cada columna con datos de los tres Excel tiene una entrada, sea correspondencia o `ignorar` de una columna calculada.
+2b. **Catálogo, esquema de SPR e indicador** (decisiones F y G, agregado el 2026-11-29). **Pedir autorización antes de editar `backend/db/` y antes de correr cada script.**
+   - El `17` y las dosis en el `01`. El `18` y los valores en el `02`.
+   - En Aiven y Atlas: correr el `17`, el `18` y el `19` (la v2 del esquema de SPR).
+   - Ajustar la semilla `04` y las pruebas que usan SPR `D1` o `D2`.
+   - Comprobación:
+     - correr el `17`, el `18` y el `19` dos veces no da error ni duplica filas;
+     - «Vacunas» muestra SPR con «Dosis única» (`D1`, completa el esquema), `R1` y `R2`, y `D2` inactiva;
+     - el esquema nacional de SPR v2 está VIGENTE desde el 2026-12-01 y la v1 en HISTORICO hasta el 2026-11-30;
+     - la vista previa del formulario de SPR muestra las dos secciones nuevas;
+     - pasan las pruebas afectadas.
 3. **Unión de los Excel.** Claude genera `datos/historico-2026.json` y `datos/incongruencias-2026.md` desde los tres Excel, sin corregir valores. El equipo lee el informe y confirma los meses que entran. Comprobación: por mes y tipo, las dosis del JSON suman lo mismo que las columnas con correspondencia del Excel.
 4. **Importador: revisión.** `importador.js` con la revisión y `importar.mjs` sin `--escribir`, más la acción y la etiqueta `IMPORTAR_HISTORICO`. Pruebas en `tests/historico.test.js`, con archivos JSON chicos armados en la prueba, para el año **2019** de `DDRISS_SM`:
    - un archivo correcto no tiene errores e informa sus totales por mes y tipo;
@@ -319,7 +410,13 @@ docs/base-de-datos/CONTEXTO BD.md                  ← v0.13
 ## Criterios de aceptación
 
 - [ ] `15_produccion_historica_mysql.sql` crea `importacion_historica` y `produccion_historica` y se puede correr dos veces sin error. El `01` trae las mismas tablas.
-- [ ] Ninguna otra tabla, vista ni colección cambia, y `backend/package.json` y `frontend/package.json` no cambian.
+- [ ] Fuera de las dos tablas nuevas y de `clasificacion_poblacion.en_poblacion`, ninguna tabla, vista ni colección cambia de estructura, y `backend/package.json` y `frontend/package.json` no cambian.
+- [ ] Sobre el catálogo:
+  - el `17` y el `18` se pueden correr dos veces sin error ni filas repetidas;
+  - el `01` y el `02` traen las mismas dosis y los mismos valores;
+  - SPR `D2` queda inactiva, sin borrarse;
+  - cada valor nuevo de `grupo_edad` está en `clasificacion_poblacion` con `en_poblacion = FALSE`, y «Población» sigue mostrando solo los 20 grupos de antes.
+- [ ] El esquema nacional de SPR v2 (`D1` y `R1` en «De 1 a < 2 años»; `D1` y `R2` en «De 1 a < 6 años») está VIGENTE desde el 2026-12-01 y la v1 en HISTORICO hasta el 2026-11-30. SPR `D1` se llama «Dosis única» y completa el esquema.
 - [ ] `columnas-5c-2026.json` cubre cada columna con datos de los tres Excel de 2026, con su correspondencia o un `ignorar` de columna calculada.
 - [ ] `historico-2026.json` y `incongruencias-2026.md` existen en `backend/scripts/historico/datos/`, y esa carpeta no está en git.
 - [ ] El informe lista las incongruencias por mes y dice qué meses entran y por qué. Ningún valor del JSON se corrigió.
@@ -353,6 +450,16 @@ docs/base-de-datos/CONTEXTO BD.md                  ← v0.13
 - **Sí:** `anio` y `mes` sin llave a `periodo`. Un año histórico no tiene por qué estar en el calendario. **No:** crear los meses en `periodo`.
 - **Sí:** origen `retroalimentacion`, sin historia: es una tarea de puesta en producción que decidió el equipo. **No:** una HU-65.
 - **Sí:** dos specs, este y el de las lecturas. **No:** uno solo, que toca más de tres áreas.
+- **Sí:** las dosis y las dimensiones nuevas con scripts idempotentes (`17` y `18`) y en las semillas del `01` y el `02`, porque la base de producción será nueva. **No:** altas a mano desde las pantallas, que habría que repetir en producción sin registro de qué se hizo (decidido el 2026-11-29).
+- **Sí:** el SPR según la DDRISS: 1 a < 2 es dosis única, «Ref. 1 año» (18 meses) es el primer refuerzo, «Ref. 2 a 6» el segundo, y el de recuperación también es dosis única. Se publica la v2 del esquema en este spec, nacional y con un script (`19`). **No:** publicarla desde Administración, que crea una versión de la DDRISS y deja la v1 nacional VIGENTE con `D2` inactiva; ni dejar el esquema de los reportes con `D1` y `D2`, que separaría el histórico de los reportes nuevos.
+- **Sí:** la «dosis única» se guarda en `D1`, y SPR `D1` pasa a llamarse «Dosis única». Respeta la regla del SPEC 15 (una `UNICA` no se combina con dosis numeradas, aunque estén inactivas), y la trazadora, las redes y `COB_ANUAL_SPR1` siguen sin cambios. **No:** agregar `UNICA` por SQL, que dejaría siete vacunas en un estado que la pantalla de Vacunas tiene por inválido. **No:** cambiar la regla del SPEC 15, que va en su propio spec. **No:** un esquema nuevo con `UNICA`, porque el esquema solo usa dosis activas del catálogo (corregido el 2026-11-29).
+- **Sí:** los grupos nuevos de `grupo_edad` también van en `clasificacion_poblacion`, con la columna `en_poblacion` en `FALSE` para que «Población» no los muestre. Así se cumple la regla del SPEC 18, y un grupo se puede pasar a `TRUE` si algún día se le registra población. **No:** los valores solo en MongoDB, que la pantalla de Dimensiones no habría dejado crear; **no:** ocultar en la tabla los grupos sin datos, que no oculta el diálogo ni distingue un grupo del histórico de uno sin datos todavía (decidido el 2026-11-29).
+- **Sí:** un código de `grupo_edad` por rango de edad (`7_A_15`, `11_A_15`), aunque el 5C lo escriba de varias formas. **No:** uno por encabezado, que repite rangos.
+- **Sí:** `grupo_destino` (`PRIORIZADOS` y `EMBARAZADAS_PERSONAL_SALUD`) para los grupos que no son un rango de edad. **No:** dejar esas filas sin grupo, que en los informes saldrían como «sin grupo».
+- **Sí:** Td «Otros grupos de edad» como `15_A_MAS` con `sexo=M`. **No:** un valor `HOMBRES_15_MAS`, que mezcla el sexo con la edad.
+- **Sí:** `estrategia` solo con `REGULAR` y `CAMPANIA`. La recuperación cuenta para la cobertura y se distingue con `1_A_5`, igual que en los reportes. **No:** un valor `RECUPERACION`, que dejaría el histórico con una dimensión que los reportes no tienen.
+- **Sí:** sumar en una fila las columnas de recuperación que el 5C repite en otro apartado («HEXA R1 Esquema atrasado» y el R1 de «De 1 a < 6 años»), y anotarlo en el informe. Son el mismo concepto anotado en dos lugares, así que no es corregir datos. **No:** dejar una sola columna y perder dosis.
+- **Sí:** «Pentavalente» se toma como Hexavalente. Es un error del título de la plantilla, y la Pentavalente no se aplica desde 2025 (DDRISS, 2026-11-29). **No:** una vacuna `PENTA`.
 
 ## Riesgos
 
@@ -365,6 +472,8 @@ docs/base-de-datos/CONTEXTO BD.md                  ← v0.13
 | La limpieza de los reportes de prueba en Aiven borra datos que usan otras pruebas o pruebas manuales | Solo los meses que chocan; Claude muestra el SQL y las tablas que toca antes de correrlo, con autorización. Después se corren las pruebas del backend. |
 | Hasta el spec siguiente, los indicadores e informes no ven el histórico | Es lo esperado. Este spec se comprueba por SQL y con la bitácora. |
 | Un mes histórico y uno con reportes del mismo año se mezclan en los acumulados | El rechazo del choque asegura que cada mes tenga una sola fuente. Cómo se suman lo define el spec siguiente. |
+| Entre el `17` y el `19`, el esquema vigente de SPR usa `D2`, que ya está inactiva | La captura acepta dosis inactivas; solo la publicación de un esquema las rechaza (`esquemas.service.js`). La prueba «el esquema vigente de SPR de la semilla cumple las reglas» (`esquemas.test.js`) falla hasta correr el `19` (o el `04`), así que el `17` y el `19` van seguidos. Los reportes de SPR de octubre y noviembre de 2026 siguen con la v1, que cubre esos meses. |
+| Una prueba existente da por hecho que SPR `D1` se llama «Primera dosis» o que `D2` está activa | Se ajusta la prueba al catálogo nuevo, sin desactivarla, y se corren solo las afectadas. |
 | Los Excel de otros años traen columnas distintas | Cada año tiene su propia correspondencia (`columnas-5c-{año}.json`), y un encabezado desconocido detiene la unión. |
 
 ## Lo que **no** entra en este spec
@@ -376,6 +485,6 @@ docs/base-de-datos/CONTEXTO BD.md                  ← v0.13
 - La correspondencia en MongoDB o editable desde la aplicación.
 - Corregir los datos de los Excel.
 - Años anteriores a 2026.
-- Cambios a los reportes, las vistas, los estados o MongoDB.
+- Cambios a los reportes, las vistas, los estados o la estructura de MongoDB. Los esquemas de las demás vacunas.
 
 Cada uno, si se hace, va en su propio spec.

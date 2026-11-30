@@ -8,6 +8,11 @@
 --    por municipio, tal como venía antes del sistema. La carga un script de
 --    los desarrolladores (backend/scripts/historico/), no la aplicación. Las
 --    bases que ya existían las agregan con 15_produccion_historica_mysql.sql.
+--    Nueva columna clasificacion_poblacion.en_poblacion: los grupos de edad
+--    del histórico existen para el catálogo de dimensiones de MongoDB, pero
+--    no se listan en «Población». SPR queda con D1 «Dosis única», R1, R2 y D2
+--    inactiva. Las bases que ya existían lo agregan con
+--    17_catalogo_historico_mysql.sql.
 --  Cambios v0.12 (redes de municipios, SPEC 59, 11/11/2026):
 --    Nuevas tablas red, red_municipio y red_trazadora: una red agrupa
 --    municipios de una DDRISS (cada municipio en una sola red, UNIQUE en
@@ -382,6 +387,7 @@ CREATE TABLE clasificacion_poblacion (
   id              SMALLINT UNSIGNED NOT NULL AUTO_INCREMENT,
   codigo          VARCHAR(30)       NOT NULL COMMENT 'Encabezado del 5C, mismo código que grupo_edad en MongoDB: MENOR_1, 1_A_MENOR_2, 4_ANIOS...',
   descripcion     VARCHAR(120)      NOT NULL,
+  en_poblacion    BOOLEAN           NOT NULL DEFAULT TRUE COMMENT 'FALSE: solo existe para un valor de grupo_edad (producción histórica); no se lista en Población',
   PRIMARY KEY (id),
   UNIQUE KEY uq_clasif_pob_codigo (codigo)
 ) ENGINE=InnoDB COMMENT='Clasificación del denominador de cobertura';
@@ -984,8 +990,8 @@ INSERT INTO dosis (vacuna_id, codigo, nombre, orden, completa_esquema, es_trazad
  (2,  'D2',    'Segunda dosis',    2, FALSE, FALSE),
  (2,  'D3',    'Tercera dosis',    3, TRUE,  TRUE),
  (2,  'R1',    'Primer refuerzo',  4, FALSE, FALSE),
- (3,  'D1',    'Primera dosis',    1, FALSE, TRUE),
- (3,  'D2',    'Segunda dosis',    2, TRUE,  FALSE),
+ (3,  'D1',    'Dosis única',      1, TRUE,  TRUE),
+ (3,  'D2',    'Segunda dosis',    2, FALSE, FALSE),
  (4,  'D1',    'Primera dosis',    1, FALSE, FALSE),
  (4,  'D2',    'Segunda dosis',    2, FALSE, FALSE),
  (4,  'D3',    'Tercera dosis',    3, TRUE,  FALSE),
@@ -1038,7 +1044,14 @@ INSERT INTO dosis (vacuna_id, codigo, nombre, orden, completa_esquema, es_trazad
  (20, 'D1',    'Primera dosis',    1, FALSE, FALSE),
  (20, 'D2',    'Segunda dosis',    2, FALSE, FALSE),
  (20, 'D3',    'Tercera dosis',    3, TRUE,  FALSE),
- (21, 'D1',    'Primera dosis',    1, TRUE,  FALSE);
+ (21, 'D1',    'Primera dosis',    1, TRUE,  FALSE),
+ -- SPR según la DDRISS (SPEC 81, 2026-11-29): D1 es la dosis única de 1 a < 2
+ -- años, R1 el refuerzo de los 18 meses y R2 el de 2 a 6 años. D2 queda
+ -- inactiva. Van al final para no mover los id de las demás dosis.
+ (3,  'R1',    'Primer refuerzo',  3, FALSE, FALSE),
+ (3,  'R2',    'Segundo refuerzo', 4, FALSE, FALSE);
+
+UPDATE dosis SET activa = FALSE WHERE vacuna_id = 3 AND codigo = 'D2';
 
 -- Grupos de población = encabezados del 5C (a confirmar contra el archivo de
 -- población del MSPAS). Mismos códigos que los valores de grupo_edad en MongoDB.
@@ -1065,6 +1078,21 @@ INSERT INTO clasificacion_poblacion (codigo, descripcion) VALUES
  ('MUJERES_10_A_54', 'Mujeres de 10 a 54 años'),
  ('TOTAL_MUJERES',   'Total de mujeres'),
  ('TOTAL_HOMBRES',   'Total de hombres');
+
+-- Grupos de edad de la producción histórica (SPEC 81): existen porque cada
+-- valor de grupo_edad debe estar aquí, pero no se listan en «Población».
+INSERT INTO clasificacion_poblacion (codigo, descripcion, en_poblacion) VALUES
+ ('6_A_11_MESES', 'De 6 a 11 meses',    FALSE),
+ ('2_A_3',        'De 2 a 3 años',      FALSE),
+ ('2_A_7',        'De 2 a 7 años',      FALSE),
+ ('2_A_10',       'De 2 a 10 años',     FALSE),
+ ('7_A_10',       'De 7 a 10 años',     FALSE),
+ ('7_A_15',       'De 7 a 15 años',     FALSE),
+ ('11_A_15',      'De 11 a 15 años',    FALSE),
+ ('16_A_49',      'De 16 a 49 años',    FALSE),
+ ('MENOR_10',     'Menores de 10 años', FALSE),
+ ('10_ANIOS',     '10 años',            FALSE),
+ ('15_A_MAS',     'De 15 años y más',   FALSE);
 
 -- Permisos (v0.6). Solo se siembran los que el diseño ya fija; el resto se
 -- define con el backend.

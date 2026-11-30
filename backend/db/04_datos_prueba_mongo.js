@@ -13,7 +13,9 @@
 // Qué agrega (además de lo que ya trae el 02):
 //   - Dimensión "pueblo" (ejemplo de dimensión nueva; solo la usa un borrador).
 //   - Esquemas VIGENTES nacionales de Rotavirus, SPR y Neumococo pediátrico,
-//     para probar el formulario dinámico con más vacunas.
+//     para probar el formulario dinámico con más vacunas. SPR tiene la v1 (D1 y
+//     D2) en HISTORICO hasta el 2026-11-30 y la v2 (D1, R1 y R2, SPEC 81) desde
+//     el 2026-12-01.
 //   - Hexavalente v3 en BORRADOR: ejemplo de formulario propio de DDRISS_SM.
 //     Es una copia de la v2 nacional (basado_en) que agrega "pueblo"; es el
 //     primero de esa DDRISS, así que version_anterior_id es null.
@@ -34,6 +36,7 @@
 const db_ = db.getSiblingDB("vacunacion_config");
 
 const hexa_v2 = ObjectId("66f8a1c2e4b0a1b2c3d4e5f6");
+const spr_v1 = ObjectId();
 if (!db_.esquemas_captura.findOne({ _id: hexa_v2 })) {
   print("ERROR: no se encontró el esquema Hexavalente v2. Ejecute primero 02_colecciones_mongodb.js.");
   quit(1);
@@ -90,9 +93,11 @@ db_.esquemas_captura.insertMany([
     datos_prueba: true
   },
   {
+    _id: spr_v1,
     vacuna: { id: NumberInt(3), codigo: "SPR", nombre: "Sarampión, Paperas y Rubéola (SPR)" },
     version: NumberInt(1), territorio: territorioNacional, basado_en: null,
-    estado: "VIGENTE", vigencia: desdeOctubre, version_anterior_id: null,
+    estado: "HISTORICO", vigencia: { desde: new Date("2026-10-01"), hasta: new Date("2026-11-30") },
+    version_anterior_id: null,
     dimensiones: {
       dosis: [{ codigo: "D1", etiqueta: "1.ª dosis" }, { codigo: "D2", etiqueta: "2.ª dosis" }],
       procedencia: { modo: "MUNICIPIO_DETALLADO", permite_no_especificado: true },
@@ -106,6 +111,32 @@ db_.esquemas_captura.insertMany([
     reglas: [...reglasBasicas, { codigo: "SECUENCIA_DOSIS", version: NumberInt(1) }],
     presentacion: { filas: "dosis", columnas: ["seccion"] },
     auditoria: auditoriaPrueba,
+    datos_prueba: true
+  },
+  {
+    // SPEC 81: dosis única y refuerzos. En una base ya cargada la agrega 19_esquema_spr_v2_mongo.js.
+    vacuna: { id: NumberInt(3), codigo: "SPR", nombre: "Sarampión, Paperas y Rubéola (SPR)" },
+    version: NumberInt(2), territorio: territorioNacional, basado_en: null,
+    estado: "VIGENTE", vigencia: { desde: new Date("2026-12-01"), hasta: null }, version_anterior_id: spr_v1,
+    dimensiones: {
+      dosis: [
+        { codigo: "D1", etiqueta: "Dosis única" }, { codigo: "R1", etiqueta: "Primer refuerzo" },
+        { codigo: "R2", etiqueta: "Segundo refuerzo" }
+      ],
+      procedencia: { modo: "MUNICIPIO_DETALLADO", permite_no_especificado: true },
+      desagregacion: [{ dimension: "grupo_edad", valores: ["1_A_MENOR_2", "1_A_5"] }]
+    },
+    secciones: [
+      { codigo: "1_A_MENOR_2", titulo: "De 1 a < 2 años", orden: NumberInt(1), grupo_edad: "1_A_MENOR_2", dosis: ["D1", "R1"] },
+      { codigo: "1_A_5",       titulo: "De 1 a < 6 años", orden: NumberInt(2), grupo_edad: "1_A_5",       dosis: ["D1", "R2"] }
+    ],
+    campos_adicionales: [],
+    reglas: [...reglasBasicas, { codigo: "SECUENCIA_DOSIS", version: NumberInt(1) }],
+    presentacion: { filas: "dosis", columnas: ["seccion"] },
+    auditoria: {
+      creado_por: NumberInt(1), creado_en: new Date("2026-11-29T15:00:00Z"), publicado_por: NumberInt(1),
+      publicado_en: new Date("2026-11-29T15:00:00Z"), motivo_cambio: "SPEC 81: dosis única y refuerzos de SPR según la DDRISS."
+    },
     datos_prueba: true
   },
   {

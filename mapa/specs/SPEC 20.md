@@ -39,3 +39,4 @@ tags: ["spec", "modulo/configuracion", "origen/historia"]
 - [[SPEC 32]] — Reglas de validación por DDRISS, con versiones y activación · *Implementado*
 - [[SPEC 62]] — HU-45 Generar informes con filtros · *Implementado*
 - [[SPEC 71]] — HU-55 Historial de cambios de configuración · *Implementado*
+- [[SPEC 81]] — Importar la producción histórica de los Excel del 5C · *Aprobado*
