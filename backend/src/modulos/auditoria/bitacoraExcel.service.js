@@ -8,7 +8,7 @@ import { hojaDeInformacion, pintarTabla, prepararHojaDeDatos } from '../informes
 
 export const COLUMNAS = [
   { titulo: 'Fecha y hora', ancho: 20, valor: (r) => fechaYHora(new Date(r.fecha)) },
-  { titulo: 'Usuario', ancho: 30, valor: (r) => r.usuario?.nombre ?? `Intento: ${r.nombreUsuarioIntento ?? '—'}` },
+  { titulo: 'Usuario', ancho: 30, valor: (r) => r.usuario?.nombre ?? (r.nombreUsuarioIntento ? `Intento: ${r.nombreUsuarioIntento}` : '—') },
   { titulo: 'Rol', ancho: 24, valor: (r) => r.usuario?.rol.nombre ?? '' },
   { titulo: 'Módulo', ancho: 16, valor: (r) => etiquetaModulo(r.modulo) },
   { titulo: 'Acción', ancho: 26, valor: (r) => etiquetaAccion(r.accion) },

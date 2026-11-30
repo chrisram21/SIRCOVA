@@ -30,9 +30,9 @@ Cada hoja (enero a diciembre y «consolidado») tiene una fila por municipio (12
 - Las columnas sin vacuna, dosis o dimensión en el catálogo se dan de alta antes de importar, desde las pantallas de Vacunas (SPEC 15) y Dimensiones (SPEC 18), después de validarlas con la DDRISS.
 - Hay dos specs: este (tabla, archivos y carga) y otro posterior para que indicadores, informes, Producción y el mapa lean el histórico.
 
-## Pausa (2026-11-26, actualizada el 2026-11-29)
+## Pausa (2026-11-26, actualizada el 2026-11-30)
 
-**El spec está en pausa antes del paso 3.** Los pasos 1, 2 y 4 a 6 están hechos. El 3 y el 7 esperan las respuestas que faltan de la DDRISS y las altas de catálogo. El 2026-11-27 llegaron los Excel nuevos de 2026 y el paso 2 se repitió con ellos. El 2026-11-29 la DDRISS respondió las preguntas pendientes (abajo).
+**El spec está en pausa antes del cierre.** Los pasos 1 a 7 están hechos (el 7, en Aiven como año 2005, ver «Para retomar»). Falta que el equipo lea `datos/incongruencias-2026.md` y confirme los meses, revisar los criterios de aceptación y pasar el spec a Implementado. Historia: el 2026-11-27 llegaron los Excel nuevos de 2026 y el paso 2 se repitió con ellos; el 2026-11-29 la DDRISS respondió las preguntas pendientes (abajo) y se hicieron el 2b, la correspondencia y la unión; el 2026-11-30, la carga de prueba y el arreglo de «Auditoría».
 
 **Hecho:**
 
@@ -90,7 +90,7 @@ Cada hoja (enero a diciembre y «consolidado») tiene una fila por municipio (12
   - de las respuestas: 7 a 15 (Hexavalente), 10 años (TDAP), hombres de 15 y más (Td) y embarazadas y personal de salud (TDAP).
 - **C. «Pentavalente» pasa a Hexavalente** (34 497 · 35 210 · 34 406). Lo confirmó la DDRISS (respuesta 3).
 - **D.** La columna que solo dice «IPV» se toma como 1.ª dosis (74 · 0 · 74). «HEXAVAÑENTE 18 MESES» se deja fuera, con el motivo anotado en el informe (13 en cada Excel). «SR 2DA.» ya no tiene datos.
-- **E. Columnas de recuperación repetidas (confirmada el 2026-11-29).** «HEXA R1 Esquema atrasado» da la misma vacuna, dosis y dimensiones que el Hexavalente R1 de la sección «De 1 a < 6 años», y la revisión del importador la rechazaría como fila repetida. Por eso la unión suma las dos columnas en una fila y lo anota en el informe. Se hace lo mismo con Hepatitis B y Td si caen en la misma combinación.
+- **E. Columnas de recuperación repetidas (confirmada el 2026-11-29).** «HEXA R1 Esquema atrasado» da la misma vacuna, dosis y dimensiones que el Hexavalente R1 de la sección «De 1 a < 6 años», y la revisión del importador la rechazaría como fila repetida. Por eso la unión suma las dos columnas en una fila y lo anota en el informe. Se hace lo mismo con Hepatitis B y Td si caen en la misma combinación, y con el «Hexavalente · R1» y el «Esquema acelerado · R1» de octubre (Hexavalente de 7 a 15, respuesta 13).
 - **F. Dosis nuevas y SPR (confirmada el 2026-11-29, va en este spec):**
   - **La «dosis única» de la DDRISS se guarda en la `D1` de cada vacuna, y no se agrega `UNICA`** (corregido el 2026-11-29, al empezar el 2b). El SPEC 15 (`revisarCombinacion` en `catalogos/vacunas.service.js`) no deja combinar `UNICA` con dosis numeradas, aunque estén inactivas, y las siete vacunas ya tienen `D1`.
   - SPR:
@@ -118,8 +118,15 @@ Cada hoja (enero a diciembre y «consolidado») tiene una fila por municipio (12
 
 **Para retomar:**
 
-1. Hacer el paso 2b (catálogo, esquema de SPR e indicador) y pasar las respuestas a `columnas-5c-2026.json`: quitar los `por_confirmar` y agregar las columnas pendientes.
-2. Seguir con el paso 3 (unión) con los mismos Excel, y después con el paso 7.
+1. ~~Hacer el paso 2b y pasar las respuestas a `columnas-5c-2026.json`~~ (hecho el 2026-11-29: 140 entradas, 126 con correspondencia y 14 ignoradas, sin `por_confirmar`; cada encabezado con datos de las hojas de los meses tiene entrada, y todos los códigos existen en Aiven y Atlas).
+2. ~~Seguir con el paso 3 (unión)~~ (hecho el 2026-11-29: `datos/historico-2026.json` con enero a octubre, 37 415 filas, y `datos/incongruencias-2026.md`). **La columna A del 5C es el «No. Orden» del MSPAS, no el código INE:** el municipio se saca del nombre de la columna B, como en el SPEC 82. Falta que el equipo lea el informe y confirme los meses.
+3. Paso 7 en Aiven (2026-11-30), **cargado como año 2005** para no borrar los reportes de prueba de 2026 (enero a octubre chocan con 31, 31, …, 27 y 8 reportes de la semilla): `datos/historico-2005.json` es el de 2026 con `"anio": 2005` y nada más cambiado. Importación 6, 37 415 filas; por mes y tipo, y celda por celda, la base es igual al JSON, sin cantidades en 0; la bitácora tiene su fila `IMPORTAR_HISTORICO` (id 36396). La carga real de 2026 (`historico-2026.json`) va en la base de producción, que no tiene reportes. «Auditoría» no mostraba la fila (el alcance por DDRISS ocultaba las filas sin usuario ni intento): se arregló (decisión de la «Auditoría») y ya se ve, con «—» como usuario.
+4. **Siguiente sesión, para cerrar el spec:**
+   - Que el equipo lea `datos/incongruencias-2026.md` y confirme los meses que entran (hoy entran enero a octubre). Si se deja fuera un mes, se vuelve a generar el JSON sin ese mes.
+   - Revisar los criterios de aceptación uno por uno. Dos quedan distintos en Aiven por la carga como 2005: el de los totales de la base contra los Excel (cuadran, pero con el año 2005) y el de «Auditoría» (se ve la importación 6). Las pruebas afectadas ya pasaron por paso; falta la suite completa del backend (la corre Chris al final del día) y la del frontend.
+   - Pasar el spec a Implementado, correr `node scripts/mapa-obsidian.mjs` y abrir el PR.
+   - Las filas de 2005 (importación 6) pueden quedarse en Aiven como datos de prueba; si estorban: `DELETE FROM produccion_historica WHERE importacion_id = 6` y después la fila 6 de `importacion_historica`. La de la bitácora no se borra.
+   - Al pasar a producción: con el `.env` de producción, correr el `15`, el `17`, el `18` y el `19`, y después `importar.mjs --archivo scripts/historico/datos/historico-2026.json --autor "…"`, primero sin `--escribir` y luego con él (orden en `backend/scripts/historico/README.md`). `historico-2026.json` y `historico-2005.json` están solo en la máquina de Chris (`datos/`, fuera de git).
 
 **Relación con HU-14:** la importación de la población (HU-14) ya está hecha en el SPEC 82, dentro del sistema. No comparte código con este.
 
@@ -136,6 +143,7 @@ Cada hoja (enero a diciembre y «consolidado») tiene una fila por municipio (12
 - `backend/scripts/historico/README.md` (nuevo): cómo se generan los archivos, cómo se corre el importador y en qué orden.
 - `.gitignore`: la carpeta `backend/scripts/historico/datos/`.
 - La acción `IMPORTAR_HISTORICO` en `ACCIONES` (`auditoria.service.js`) y su etiqueta en `frontend/src/paginas/auditoria/auditoria.js`.
+- «Auditoría» muestra las importaciones de la DDRISS de quien consulta: `filtroDelAlcance` (`bitacora.service.js`) y su descripción en `openapi.yaml`; sin usuario ni intento, la columna «Usuario» dice «—» en la tabla (`TablaBitacora.jsx`) y en el Excel (`bitacoraExcel.service.js`). Pruebas en `bitacoraConsulta.test.js` y `PaginaAuditoria.test.jsx`.
 - Pruebas: `backend/tests/historico.test.js` (nuevo).
 - Tarea única de Claude: unir los Excel de 2026 en `datos/historico-2026.json` y escribir `datos/incongruencias-2026.md`.
 - Altas de catálogo que piden las columnas sin correspondencia, validadas con la DDRISS (decisiones F y G):
@@ -245,7 +253,7 @@ CREATE TABLE IF NOT EXISTS produccion_historica (
 ```
 
 - `encabezado` es el texto de las filas 10 a 13 del 5C, sin espacios repetidos (la fila 12 distingue, por ejemplo, «1 año» de «2 a 6» y «M» de «F»). Así se reconoce cada columna aunque cambie de lugar de un mes a otro (las hojas tienen de 86 a 93 columnas).
-- `ignorar` solo se usa en las columnas calculadas (porcentajes y totales), con el motivo.
+- `ignorar` se usa en las columnas calculadas (porcentajes y totales) y en las que el equipo deja fuera (decisión D), con el motivo.
 - `por_confirmar` (texto) marca una propuesta que el equipo todavía no confirmó. La unión no se hace mientras quede alguna; al confirmarla se quita el campo.
 - Un encabezado sin datos en el año no necesita entrada.
 - Los códigos son los de `vacuna.codigo`, `dosis.codigo` y `catalogo_dimensiones`. El importador los revisa contra la base.
@@ -289,7 +297,7 @@ CREATE TABLE IF NOT EXISTS produccion_historica (
 }
 ```
 
-- `municipio` es el código INE. La fila «Migrantes» va con `9999`, solo en `PROPIA` o `TOTAL`, y solo si trae datos.
+- `municipio` es el código INE, que la unión saca del nombre de la columna B (la columna A es el «No. Orden» del MSPAS y no coincide con el INE). La fila «Migrantes» va con `9999`, solo en `PROPIA` o `TOTAL`, y solo si trae datos.
 - El año sale del argumento con que se genera el archivo, no de la celda «Año» del Excel, que dice 2025.
 - La hoja «consolidado» no se importa. Sirve para cuadrar la suma de los meses en el informe de incongruencias.
 - El JSON solo lleva cantidades de dosis por municipio: no hay datos de pacientes (regla 1).
@@ -431,6 +439,8 @@ docs/base-de-datos/CONTEXTO BD.md                  ← v0.13
 
 ## Decisiones
 
+- **Sí (2026-11-30):** «Auditoría» muestra las filas `IMPORTAR_HISTORICO` sin usuario cuando su `importacion_historica` es de la DDRISS de quien consulta, con «—» como usuario, porque la corre un desarrollador y no una cuenta. **No:** verificarla solo por SQL, que deja las importaciones fuera de la pantalla, ni guardar un usuario o un intento inventado.
+- **Sí (2026-11-30):** en la base de prueba, la carga del paso 7 va como año 2005 (`historico-2005.json`, igual al de 2026 salvo el año), para no borrar los reportes de prueba de enero a octubre de 2026. **No:** limpiar esos reportes, de los que dependen pruebas y pantallas. La carga real de 2026 va en la base de producción.
 - **Sí:** una tabla aparte (`produccion_historica`) con los tres Excel tal como vienen. Guarda solo lo que dicen los archivos y no se salta la regla 3. **No:** crear reportes ya cerrados, que pide inventar el municipio de procedencia, un autor, esquemas con vigencia pasada y una excepción a `transicion_estado`.
 - **Sí:** guardar los tres tipos (`PROPIA`, `TOTAL` y `ATRIBUIDA`). Ninguno se deduce de los otros, porque falta el cruce entre municipios. **No:** guardar solo el Excel 3.
 - **Sí:** un script de los desarrolladores, que se corre una vez al pasar a producción. **No:** endpoints, pantalla y permisos para importar desde el sistema, para algo que no se repite.

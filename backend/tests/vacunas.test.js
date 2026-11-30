@@ -130,13 +130,26 @@ describe('GET /vacunas', () => {
     const semilla = res.body.filter((v) => SEMILLA.includes(v.codigo));
 
     expect(semilla).toHaveLength(SEMILLA.length);
-    expect(semilla.flatMap((v) => v.dosis)).toHaveLength(60);
+    // 60 del 01 más R1 y R2 de SPR (SPEC 81).
+    expect(semilla.flatMap((v) => v.dosis)).toHaveLength(62);
     for (const vacuna of semilla) {
       for (const dosis of vacuna.dosis) expect(TIPOS, `${vacuna.codigo} ${dosis.codigo}`).toContain(dosis.tipo);
       const completan = vacuna.dosis.filter((d) => d.completaEsquema).map((d) => d.codigo);
       expect(completan, vacuna.codigo).toEqual([queCompleta(vacuna.dosis)]);
     }
     expect(semilla.find((v) => v.codigo === 'DPT').dosis.find((d) => d.completaEsquema).codigo).toBe('R2');
+  });
+
+  it('SPR tiene la «Dosis única» (D1, completa el esquema), R1 y R2, y D2 inactiva (SPEC 81)', async () => {
+    const res = await consultar('/vacunas');
+    const dosis = res.body.find((v) => v.codigo === 'SPR').dosis;
+
+    expect(dosis.map((d) => [d.codigo, d.nombre, d.activa, d.completaEsquema, d.esTrazadora])).toEqual([
+      ['D1', 'Dosis única', true, true, true],
+      ['D2', 'Segunda dosis', false, false, false],
+      ['R1', 'Primer refuerzo', true, false, false],
+      ['R2', 'Segundo refuerzo', true, false, false],
+    ]);
   });
 
   it('activa=true y activa=false filtran por estado', async () => {

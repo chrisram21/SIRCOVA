@@ -65,7 +65,9 @@ beforeAll(async () => {
         AND m.departamento_id = (SELECT departamento_id FROM ddriss WHERE codigo = 'DDRISS_SM')
       ORDER BY m.nombre`,
   );
-  [grupos] = await pool.query('SELECT id, codigo, descripcion FROM clasificacion_poblacion ORDER BY id');
+  [grupos] = await pool.query(
+    'SELECT id, codigo, descripcion FROM clasificacion_poblacion WHERE en_poblacion = TRUE ORDER BY id',
+  );
 });
 
 describe('lectura del Excel de población (SPEC 82)', () => {
