@@ -1,7 +1,18 @@
 -- =============================================================================
 --  Plataforma web de producción de vacunación — DDRISS San Marcos (MSPAS)
 --  Modelo relacional preliminar (MySQL 8.0, InnoDB, utf8mb4)
---  Versión: 0.12   Fecha: 2026-11-11
+--  Versión: 0.13   Fecha: 2026-11-26
+--  Cambios v0.13 (producción histórica, SPEC 81, 26/11/2026):
+--    Nuevas tablas importacion_historica y produccion_historica: la
+--    producción mensual de los tres Excel del 5C (PROPIA, TOTAL y ATRIBUIDA),
+--    por municipio, tal como venía antes del sistema. La carga un script de
+--    los desarrolladores (backend/scripts/historico/), no la aplicación. Las
+--    bases que ya existían las agregan con 15_produccion_historica_mysql.sql.
+--    Nueva columna clasificacion_poblacion.en_poblacion: los grupos de edad
+--    del histórico existen para el catálogo de dimensiones de MongoDB, pero
+--    no se listan en «Población». SPR queda con D1 «Dosis única», R1, R2 y D2
+--    inactiva. Las bases que ya existían lo agregan con
+--    17_catalogo_historico_mysql.sql.
 --  Cambios v0.12 (redes de municipios, SPEC 59, 11/11/2026):
 --    Nuevas tablas red, red_municipio y red_trazadora: una red agrupa
 --    municipios de una DDRISS (cada municipio en una sola red, UNIQUE en
@@ -376,6 +387,7 @@ CREATE TABLE clasificacion_poblacion (
   id              SMALLINT UNSIGNED NOT NULL AUTO_INCREMENT,
   codigo          VARCHAR(30)       NOT NULL COMMENT 'Encabezado del 5C, mismo código que grupo_edad en MongoDB: MENOR_1, 1_A_MENOR_2, 4_ANIOS...',
   descripcion     VARCHAR(120)      NOT NULL,
+  en_poblacion    BOOLEAN           NOT NULL DEFAULT TRUE COMMENT 'FALSE: solo existe para un valor de grupo_edad (producción histórica); no se lista en Población',
   PRIMARY KEY (id),
   UNIQUE KEY uq_clasif_pob_codigo (codigo)
 ) ENGINE=InnoDB COMMENT='Clasificación del denominador de cobertura';
@@ -537,6 +549,51 @@ CREATE TABLE detalle_dimension (
   KEY ix_dimension_valor (dimension_codigo, valor_codigo, detalle_id),
   CONSTRAINT fk_detdim_detalle FOREIGN KEY (detalle_id) REFERENCES detalle_produccion (id) ON DELETE CASCADE
 ) ENGINE=InnoDB COMMENT='Desagregación dinámica por vacuna (modelo entidad-atributo-valor acotado)';
+
+-- Producción histórica (v0.13, SPEC 81): la de los meses anteriores al sistema,
+-- tomada de los tres Excel del 5C. No tiene reportes ni municipio de
+-- procedencia, porque los Excel no traen el cruce entre municipios.
+-- Una fila por cada vez que se corre el importador con --escribir.
+CREATE TABLE importacion_historica (
+  id               INT UNSIGNED      NOT NULL AUTO_INCREMENT,
+  ddriss_id        TINYINT UNSIGNED  NOT NULL,
+  anio             SMALLINT UNSIGNED NOT NULL,
+  meses            JSON              NOT NULL COMMENT 'Meses importados, p. ej. [3,4,5,6,7,8]',
+  archivo          VARCHAR(255)      NOT NULL COMMENT 'Nombre del JSON importado',
+  huella           CHAR(64)          NOT NULL COMMENT 'SHA-256 del JSON',
+  origen           JSON              NOT NULL COMMENT 'Nombres de los tres Excel y de la correspondencia',
+  totales          JSON              NOT NULL COMMENT 'Dosis por mes y tipo, para cuadrar contra los Excel',
+  ejecutada_por    VARCHAR(100)      NOT NULL COMMENT 'Desarrollador que corrió el script (--autor)',
+  importada_en     DATETIME          NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY ix_importacion_anio (ddriss_id, anio),
+  CONSTRAINT fk_imphist_ddriss FOREIGN KEY (ddriss_id) REFERENCES ddriss (id)
+) ENGINE=InnoDB COMMENT='Cargas de producción histórica de los Excel del 5C';
+
+-- Producción agregada por municipio y mes, tal como viene en los tres Excel.
+-- anio y mes van sin llave a periodo: un año histórico no necesita calendario.
+-- Las cantidades en 0 no se guardan.
+CREATE TABLE produccion_historica (
+  id                 BIGINT UNSIGNED   NOT NULL AUTO_INCREMENT,
+  importacion_id     INT UNSIGNED      NOT NULL,
+  ddriss_id          TINYINT UNSIGNED  NOT NULL,
+  anio               SMALLINT UNSIGNED NOT NULL,
+  mes                TINYINT UNSIGNED  NOT NULL,
+  municipio_id       SMALLINT UNSIGNED NOT NULL COMMENT 'PROPIA y TOTAL: municipio que vacunó; ATRIBUIDA: municipio de residencia',
+  tipo               ENUM('PROPIA','TOTAL','ATRIBUIDA') NOT NULL COMMENT 'Excel 1, 2 y 3',
+  vacuna_id          SMALLINT UNSIGNED NOT NULL,
+  dosis_id           SMALLINT UNSIGNED NOT NULL,
+  clave_combinacion  VARCHAR(255)      NOT NULL DEFAULT '' COMMENT 'Misma forma que detalle_produccion: grupo_edad=MENOR_1|sexo=F',
+  cantidad           INT UNSIGNED      NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_prodhist (ddriss_id, anio, mes, municipio_id, tipo, vacuna_id, dosis_id, clave_combinacion),
+  KEY ix_prodhist_consulta (ddriss_id, anio, mes, tipo, vacuna_id),
+  CONSTRAINT fk_prodhist_importacion FOREIGN KEY (importacion_id) REFERENCES importacion_historica (id),
+  CONSTRAINT fk_prodhist_ddriss      FOREIGN KEY (ddriss_id)      REFERENCES ddriss (id),
+  CONSTRAINT fk_prodhist_municipio   FOREIGN KEY (municipio_id)   REFERENCES municipio (id),
+  CONSTRAINT fk_prodhist_vacuna      FOREIGN KEY (vacuna_id)      REFERENCES vacuna (id),
+  CONSTRAINT fk_prodhist_dosis       FOREIGN KEY (dosis_id)       REFERENCES dosis (id)
+) ENGINE=InnoDB COMMENT='Producción histórica agregada; sin datos de pacientes';
 
 -- Historial del flujo de revisión (cada transición de estado)
 CREATE TABLE historial_estado_reporte (
@@ -933,8 +990,8 @@ INSERT INTO dosis (vacuna_id, codigo, nombre, orden, completa_esquema, es_trazad
  (2,  'D2',    'Segunda dosis',    2, FALSE, FALSE),
  (2,  'D3',    'Tercera dosis',    3, TRUE,  TRUE),
  (2,  'R1',    'Primer refuerzo',  4, FALSE, FALSE),
- (3,  'D1',    'Primera dosis',    1, FALSE, TRUE),
- (3,  'D2',    'Segunda dosis',    2, TRUE,  FALSE),
+ (3,  'D1',    'Dosis única',      1, TRUE,  TRUE),
+ (3,  'D2',    'Segunda dosis',    2, FALSE, FALSE),
  (4,  'D1',    'Primera dosis',    1, FALSE, FALSE),
  (4,  'D2',    'Segunda dosis',    2, FALSE, FALSE),
  (4,  'D3',    'Tercera dosis',    3, TRUE,  FALSE),
@@ -987,7 +1044,14 @@ INSERT INTO dosis (vacuna_id, codigo, nombre, orden, completa_esquema, es_trazad
  (20, 'D1',    'Primera dosis',    1, FALSE, FALSE),
  (20, 'D2',    'Segunda dosis',    2, FALSE, FALSE),
  (20, 'D3',    'Tercera dosis',    3, TRUE,  FALSE),
- (21, 'D1',    'Primera dosis',    1, TRUE,  FALSE);
+ (21, 'D1',    'Primera dosis',    1, TRUE,  FALSE),
+ -- SPR según la DDRISS (SPEC 81, 2026-11-29): D1 es la dosis única de 1 a < 2
+ -- años, R1 el refuerzo de los 18 meses y R2 el de 2 a 6 años. D2 queda
+ -- inactiva. Van al final para no mover los id de las demás dosis.
+ (3,  'R1',    'Primer refuerzo',  3, FALSE, FALSE),
+ (3,  'R2',    'Segundo refuerzo', 4, FALSE, FALSE);
+
+UPDATE dosis SET activa = FALSE WHERE vacuna_id = 3 AND codigo = 'D2';
 
 -- Grupos de población = encabezados del 5C (a confirmar contra el archivo de
 -- población del MSPAS). Mismos códigos que los valores de grupo_edad en MongoDB.
@@ -1014,6 +1078,21 @@ INSERT INTO clasificacion_poblacion (codigo, descripcion) VALUES
  ('MUJERES_10_A_54', 'Mujeres de 10 a 54 años'),
  ('TOTAL_MUJERES',   'Total de mujeres'),
  ('TOTAL_HOMBRES',   'Total de hombres');
+
+-- Grupos de edad de la producción histórica (SPEC 81): existen porque cada
+-- valor de grupo_edad debe estar aquí, pero no se listan en «Población».
+INSERT INTO clasificacion_poblacion (codigo, descripcion, en_poblacion) VALUES
+ ('6_A_11_MESES', 'De 6 a 11 meses',    FALSE),
+ ('2_A_3',        'De 2 a 3 años',      FALSE),
+ ('2_A_7',        'De 2 a 7 años',      FALSE),
+ ('2_A_10',       'De 2 a 10 años',     FALSE),
+ ('7_A_10',       'De 7 a 10 años',     FALSE),
+ ('7_A_15',       'De 7 a 15 años',     FALSE),
+ ('11_A_15',      'De 11 a 15 años',    FALSE),
+ ('16_A_49',      'De 16 a 49 años',    FALSE),
+ ('MENOR_10',     'Menores de 10 años', FALSE),
+ ('10_ANIOS',     '10 años',            FALSE),
+ ('15_A_MAS',     'De 15 años y más',   FALSE);
 
 -- Permisos (v0.6). Solo se siembran los que el diseño ya fija; el resto se
 -- define con el backend.

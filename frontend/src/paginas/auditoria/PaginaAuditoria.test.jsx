@@ -170,6 +170,30 @@ test('sin fechas en la URL pide los últimos 30 días y muestra el resumen y cad
   expect(intento.getByText('Usuario')).toBeTruthy()
 })
 
+test('una importación del histórico, sin usuario ni intento, muestra «—» como usuario (SPEC 81)', async () => {
+  listarBitacora.mockResolvedValue(
+    respuesta([
+      registro(3, {
+        usuario: null,
+        modulo: 'SISTEMA',
+        accion: 'IMPORTAR_HISTORICO',
+        entidad: 'importacion_historica',
+        entidadId: '6',
+        valoresAnteriores: null,
+        valoresNuevos: { anio: 2005 },
+        ipOrigen: null,
+        agenteUsuario: null,
+      }),
+    ]),
+  )
+  await montar()
+
+  const importacion = within(fila('#6'))
+  expect(importacion.getByText('—')).toBeTruthy()
+  expect(importacion.queryByText(/Intento:/)).toBeNull()
+  expect(importacion.getAllByText('Importación histórica').length).toBeGreaterThan(0)
+})
+
 test('los filtros solo pasan a la URL y a la consulta al aplicar', async () => {
   const router = await montar()
 

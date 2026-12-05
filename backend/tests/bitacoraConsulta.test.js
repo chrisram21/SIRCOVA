@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import request from 'supertest';
 import ExcelJS from 'exceljs';
 import app from '../src/app.js';
@@ -22,6 +22,7 @@ const ddriss = {};
 const cuentas = {};
 const ids = {};
 const tokens = {};
+let importacionId;
 
 async function asegurarDdriss(codigo) {
   const [[existente]] = await pool.query('SELECT id FROM ddriss WHERE codigo = ?', [codigo]);
@@ -139,9 +140,29 @@ beforeAll(async () => {
     );
     ids[clave] = creada.insertId;
   }
+  // Una importación del histórico (SPEC 81) de ZVT_HU54A: su fila no tiene usuario ni intento.
+  const [importacion] = await pool.query(
+    `INSERT INTO importacion_historica (ddriss_id, anio, meses, archivo, huella, origen, totales, ejecutada_por)
+     VALUES (?, 2019, '[1]', 'vitest-hu54.json', REPEAT('0', 64), '{}', '{}', 'vitest-hu54')`,
+    [ddriss.ZVT_HU54A],
+  );
+  importacionId = importacion.insertId;
+  const [fila] = await pool.query(
+    `INSERT INTO bitacora (fecha, usuario_id, nombre_usuario_intento, modulo, accion, entidad, entidad_id,
+                           valores_nuevos, ip_origen, agente_usuario)
+     VALUES ('2099-03-12 19:00:00.000', NULL, NULL, 'SISTEMA', 'IMPORTAR_HISTORICO', 'importacion_historica', ?,
+             '{"anio":2019}', NULL, 'vitest-hu54')`,
+    [String(importacionId)],
+  );
+  ids.importacion = fila.insertId;
   tokens.admin = await tokenDeAdmin('admin');
   tokens.adminB = await tokenDeAdmin('adminB');
 }, 120000);
+
+// La fila de la bitácora queda (no se borra) y, sin su importación, ya no la ve nadie.
+afterAll(async () => {
+  if (importacionId) await pool.query('DELETE FROM importacion_historica WHERE id = ?', [importacionId]);
+});
 
 describe('GET /auditoria/bitacora: alcance', () => {
   it('ve las filas de las cuentas de su DDRISS y los intentos contra ellas, de la más reciente primero', async () => {
@@ -195,12 +216,28 @@ describe('GET /auditoria/bitacora: alcance', () => {
     expect(respuesta.body.resumen).toEqual({ usuarios: 1, rectificaciones: 0, accesosFallidos: 0 });
   });
 
+  it('ve las importaciones del histórico de su DDRISS, sin usuario; otra DDRISS no las ve', async () => {
+    const filtro = { entidad: 'importacion_historica', entidadId: String(importacionId) };
+    const propia = await consultar('admin', filtro);
+    const ajena = await consultar('adminB', filtro);
+
+    expect(claves(propia)).toEqual(['importacion']);
+    expect(propia.body.elementos[0]).toMatchObject({
+      usuario: null,
+      nombreUsuarioIntento: null,
+      modulo: 'SISTEMA',
+      accion: 'IMPORTAR_HISTORICO',
+    });
+    expect(ajena.body.elementos).toEqual([]);
+  });
+
   it('sin filtros, todas las filas son de cuentas de su DDRISS o intentos contra ellas', async () => {
     const { body } = await consultar('admin', { porPagina: '100' });
     const nombres = Object.values(CUENTAS).filter((c) => c.ddriss === 'ZVT_HU54A').map((c) => c.nombre);
 
     expect(body.total).toBeGreaterThanOrEqual(6);
     for (const registro of body.elementos) {
+      if (registro.accion === 'IMPORTAR_HISTORICO' && !registro.usuario) continue;
       expect(nombres).toContain(registro.usuario?.nombreUsuario ?? registro.nombreUsuarioIntento);
     }
   });

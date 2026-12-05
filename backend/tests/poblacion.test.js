@@ -170,6 +170,16 @@ describe('GET /poblaciones-objetivo', () => {
     expect(totalDevuelto).toBe(comparadas);
   });
 
+  it('no trae los grupos con en_poblacion = FALSE (los del histórico, SPEC 81)', async () => {
+    const [ocultos] = await pool.query('SELECT codigo FROM clasificacion_poblacion WHERE en_poblacion = FALSE');
+    const res = await consultar('/poblaciones-objetivo?anio=2026');
+
+    expect(res.status).toBe(200);
+    expect(ocultos.map((g) => g.codigo)).toContain('15_A_MAS');
+    const codigos = new Set(res.body.grupos.map((g) => g.codigo));
+    expect(ocultos.filter((g) => codigos.has(g.codigo))).toEqual([]);
+  });
+
   it('un año del calendario sin población trae los municipios con poblacion vacío', async () => {
     const res = await consultar(`/poblaciones-objetivo?anio=${ANIO_PRUEBA}`);
 
@@ -320,6 +330,7 @@ describe('PUT /poblaciones-objetivo/{municipioId}/{anio}', () => {
     [{ fuente: 'x' }, 'Debe registrar al menos un grupo.'],
     [{ grupos: [1450] }, 'Debe registrar al menos un grupo.'],
     [{ grupos: { MENOR_5: 10 } }, 'El grupo MENOR_5 no existe.'],
+    [{ grupos: { '15_A_MAS': 10 } }, 'El grupo 15_A_MAS no existe.'],
     [{ grupos: { MENOR_1: 10 }, anio: 2021 }, 'Campo no permitido: anio.'],
     [{ grupos: { MENOR_1: 10 }, fuente: 'a'.repeat(151) }, 'La fuente admite hasta 150 caracteres.'],
   ])('el cuerpo %j responde 400', async (cuerpo, mensaje) => {

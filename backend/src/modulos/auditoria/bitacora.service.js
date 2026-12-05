@@ -69,7 +69,8 @@ export function leerFiltros(query, { paginado = true } = {}) {
 }
 
 // La bitácora no guarda la DDRISS: se deduce del autor, o de la cuenta contra la que fue un intento fallido.
-// Las filas automáticas (sin usuario ni intento) no son de ninguna DDRISS y no se ven.
+// Las filas automáticas (sin usuario ni intento) no son de ninguna DDRISS y no se ven, salvo las importaciones del
+// histórico (SPEC 81), cuya DDRISS está en importacion_historica.
 const cuentasDeLaDdriss = (columna) =>
   `SELECT cu.${columna} FROM usuario cu JOIN empleado ce ON ce.id = cu.empleado_id WHERE ce.ddriss_id = ?`;
 
@@ -77,8 +78,12 @@ function filtroDelAlcance(usuario) {
   if (!Number.isInteger(usuario.ddrissId) || usuario.ddrissId <= 0) return { condicion: '1 = 0', valores: [] };
   return {
     condicion: `(b.usuario_id IN (${cuentasDeLaDdriss('id')})
-                 OR (b.usuario_id IS NULL AND b.nombre_usuario_intento IN (${cuentasDeLaDdriss('nombre_usuario')})))`,
-    valores: [usuario.ddrissId, usuario.ddrissId],
+                 OR (b.usuario_id IS NULL AND b.nombre_usuario_intento IN (${cuentasDeLaDdriss('nombre_usuario')}))
+                 OR (b.usuario_id IS NULL AND b.nombre_usuario_intento IS NULL
+                     AND b.accion = 'IMPORTAR_HISTORICO' AND b.entidad = 'importacion_historica'
+                     AND CAST(b.entidad_id AS UNSIGNED) IN (SELECT ih.id FROM importacion_historica ih
+                                                             WHERE ih.ddriss_id = ?)))`,
+    valores: [usuario.ddrissId, usuario.ddrissId, usuario.ddrissId],
   };
 }
 

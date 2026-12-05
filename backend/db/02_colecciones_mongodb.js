@@ -497,7 +497,20 @@ db_.catalogo_dimensiones.insertMany([
       { codigo: "1_A_5",       etiqueta: "De 1 a < 6 años",       orden: NumberInt(4), edad_min_meses: NumberInt(12),  edad_max_meses: NumberInt(72),  activo: true },
       { codigo: "2_4",         etiqueta: "2 a 4 años",            orden: NumberInt(5), edad_min_meses: NumberInt(24),  edad_max_meses: NumberInt(60),  activo: true },
       { codigo: "10_14",       etiqueta: "10 a 14 años",          orden: NumberInt(6), edad_min_meses: NumberInt(120), edad_max_meses: NumberInt(180), activo: true },
-      { codigo: "MEF_15_49",   etiqueta: "Mujer de 15 a 49 años", orden: NumberInt(7), edad_min_meses: NumberInt(180), edad_max_meses: NumberInt(600), activo: true }
+      { codigo: "MEF_15_49",   etiqueta: "Mujer de 15 a 49 años", orden: NumberInt(7), edad_min_meses: NumberInt(180), edad_max_meses: NumberInt(600), activo: true },
+      // Producción histórica (SPEC 81): un código por rango; también están en
+      // clasificacion_poblacion, con en_poblacion = FALSE. 15_A_MAS va hasta 100 años.
+      { codigo: "6_A_11_MESES", etiqueta: "6 a 11 meses",       orden: NumberInt(8),  edad_min_meses: NumberInt(6),   edad_max_meses: NumberInt(12),   activo: true },
+      { codigo: "2_A_3",        etiqueta: "2 a 3 años",         orden: NumberInt(9),  edad_min_meses: NumberInt(24),  edad_max_meses: NumberInt(48),   activo: true },
+      { codigo: "2_A_7",        etiqueta: "2 a 7 años",         orden: NumberInt(10), edad_min_meses: NumberInt(24),  edad_max_meses: NumberInt(96),   activo: true },
+      { codigo: "2_A_10",       etiqueta: "2 a 10 años",        orden: NumberInt(11), edad_min_meses: NumberInt(24),  edad_max_meses: NumberInt(132),  activo: true },
+      { codigo: "7_A_10",       etiqueta: "7 a 10 años",        orden: NumberInt(12), edad_min_meses: NumberInt(84),  edad_max_meses: NumberInt(132),  activo: true },
+      { codigo: "7_A_15",       etiqueta: "7 a 15 años",        orden: NumberInt(13), edad_min_meses: NumberInt(84),  edad_max_meses: NumberInt(192),  activo: true },
+      { codigo: "11_A_15",      etiqueta: "11 a 15 años",       orden: NumberInt(14), edad_min_meses: NumberInt(132), edad_max_meses: NumberInt(192),  activo: true },
+      { codigo: "16_A_49",      etiqueta: "16 a 49 años",       orden: NumberInt(15), edad_min_meses: NumberInt(192), edad_max_meses: NumberInt(600),  activo: true },
+      { codigo: "MENOR_10",     etiqueta: "< 10 años",          orden: NumberInt(16), edad_min_meses: NumberInt(0),   edad_max_meses: NumberInt(120),  activo: true },
+      { codigo: "10_ANIOS",     etiqueta: "10 años",            orden: NumberInt(17), edad_min_meses: NumberInt(120), edad_max_meses: NumberInt(132),  activo: true },
+      { codigo: "15_A_MAS",     etiqueta: "15 años y más",      orden: NumberInt(18), edad_min_meses: NumberInt(180), edad_max_meses: NumberInt(1200), activo: true }
     ],
     auditoria: auditoriaEjemplo
   },
@@ -516,6 +529,25 @@ db_.catalogo_dimensiones.insertMany([
     valores: [
       { codigo: "IPV", etiqueta: "IPV (inactivada, inyectada)", orden: NumberInt(1), activo: true },
       { codigo: "OPV", etiqueta: "OPV (oral)",                  orden: NumberInt(2), activo: true }
+    ],
+    auditoria: auditoriaEjemplo
+  },
+  // Producción histórica (SPEC 81): la campaña no cuenta para la cobertura regular.
+  {
+    codigo: "estrategia", nombre: "Estrategia", tipo: "CATEGORICA", activo: true,
+    descripcion: "Si la dosis se aplicó en la vacunación regular o en una campaña.",
+    valores: [
+      { codigo: "REGULAR",  etiqueta: "Regular", orden: NumberInt(1), activo: true },
+      { codigo: "CAMPANIA", etiqueta: "Campaña", orden: NumberInt(2), activo: true }
+    ],
+    auditoria: auditoriaEjemplo
+  },
+  {
+    codigo: "grupo_destino", nombre: "Grupo destino", tipo: "CATEGORICA", activo: true,
+    descripcion: "Grupos del 5C que no son un rango de edad.",
+    valores: [
+      { codigo: "PRIORIZADOS",                etiqueta: "Grupos priorizados",               orden: NumberInt(1), activo: true },
+      { codigo: "EMBARAZADAS_PERSONAL_SALUD", etiqueta: "Embarazadas y personal de salud", orden: NumberInt(2), activo: true }
     ],
     auditoria: auditoriaEjemplo
   }

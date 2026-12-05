@@ -2,7 +2,7 @@
 
 > **Para qué sirve este documento.** Da contexto preciso sobre la base de datos del proyecto a otros agentes de IA y a los integrantes del equipo. Resume qué se trabajó, cómo está organizada la persistencia (MySQL + MongoDB) y qué es y para qué sirve cada tabla y cada colección.
 >
-> **Estado:** modelo preliminar **v0.12** (11 de noviembre de 2026): v0.5 (preparado para varias DDRISS), los bloques A a D de la v0.6 (población por grupo de edad, dosis que cuentan para cobertura, secciones del formulario y avance contra la meta del mes) la v0.7 (Excel del 5C y semillas del Registro Único de Vacunación), la v0.8 (Hospital de San Marcos y vacuna Polio), la v0.9 (CUI del empleado como huella HMAC), la v0.10 (sesiones en el servidor), la v0.11 (corridas de indicadores por DDRISS) y la v0.12 (redes de municipios). Script de MongoDB **v0.8** (29 de octubre de 2026): las vacunas que entran en un reporte nuevo (`incluir_por_defecto`); la v0.7 (23 de octubre de 2026) trajo los formularios de captura por DDRISS. El modelo se sigue refinando por sprint.
+> **Estado:** modelo preliminar **v0.13** (26 de noviembre de 2026): v0.5 (preparado para varias DDRISS), los bloques A a D de la v0.6 (población por grupo de edad, dosis que cuentan para cobertura, secciones del formulario y avance contra la meta del mes) la v0.7 (Excel del 5C y semillas del Registro Único de Vacunación), la v0.8 (Hospital de San Marcos y vacuna Polio), la v0.9 (CUI del empleado como huella HMAC), la v0.10 (sesiones en el servidor), la v0.11 (corridas de indicadores por DDRISS), la v0.12 (redes de municipios) y la v0.13 (producción histórica de los Excel del 5C). Script de MongoDB **v0.8** (29 de octubre de 2026): las vacunas que entran en un reporte nuevo (`incluir_por_defecto`); la v0.7 (23 de octubre de 2026) trajo los formularios de captura por DDRISS. El modelo se sigue refinando por sprint.
 >
 > **Fuente de verdad:** si este resumen y los scripts difieren, mandan los scripts.
 > - `01_modelo_relacional_mysql.sql`: DDL de MySQL 8.0.
@@ -45,6 +45,7 @@
 | **v0.9** | 2026-10-22 | CUI del empleado (SPEC 11, asesoría del 2026-10-21). `empleado.codigo_empleado` pasa a `empleado.cui_hmac` `CHAR(64)` con el índice único `uq_empleado_cui`: la huella HMAC-SHA256 del CUI del DPI, para no registrar dos veces a la misma persona. El código de empleado no servía para eso: hay personas con dos códigos y el personal contratado usa otros. Se guarda la huella y no el CUI, con una clave secreta (`CUI_HMAC_CLAVE`), porque el CUI tiene pocas combinaciones y un SHA-256 simple se podría revertir. La columna es NULL en la base y la API la exige al crear. Las bases que ya existían se migran con `07_cui_empleado_mysql.sql`, que vacía los códigos anteriores. |
 | **MongoDB v0.8** | 2026-10-29 | Solo cambia el script de MongoDB; el modelo MySQL sigue en v0.10 (SPEC 31). `esquemas_captura` agrega `incluir_por_defecto` (bool, opcional): marcada, la vacuna entra en cada reporte nuevo del mes que cubre la versión; sin marcar, el establecimiento la agrega si la aplica, y solo esas se pueden quitar del reporte. Si falta (documentos anteriores), el backend la toma como `true`: no hay migración y no se tocan versiones publicadas. Las semillas no cambian. |
 | **MongoDB v0.7** | 2026-10-23 | Solo cambia el script de MongoDB; el modelo MySQL sigue en v0.9. **Decisión del equipo:** cada DDRISS puede tener su propio formulario de captura. `esquemas_captura` agrega `territorio` (el mismo subesquema de reglas e indicadores) y `basado_en` (versión nacional de la que se copió un formulario de DDRISS). El índice `uq_vigente_por_vacuna` se reemplaza por `uq_esquema_vigente_territorio` (una VIGENTE por vacuna y territorio) e `ix_vigencia` incluye `territorio.ddriss_codigo`; `uq_vacuna_version` no cambia, así que `reporte_vacuna.esquema_version` sigue sin ser ambiguo. Las dimensiones de un esquema solo pueden venir de `catalogo_dimensiones`. Las semillas del 02 son NACIONAL; en el 04, el borrador Hexavalente v3 pasa a ser el ejemplo de formulario de `DDRISS_SM`. |
+| **v0.13** | 2026-11-26 | Producción histórica (SPEC 81, decisión del equipo para la puesta en producción). Nuevas tablas `importacion_historica` (cada carga, con su archivo, huella, totales y autor) y `produccion_historica` (la producción mensual de los tres Excel del 5C por municipio, con `tipo` PROPIA, TOTAL o ATRIBUIDA, vacuna, dosis y `clave_combinacion`). La carga un script de los desarrolladores, no la aplicación. Las bases que ya existían las agregan con `15_produccion_historica_mysql.sql`. Desde el 2026-11-29, con las respuestas de la DDRISS: nueva columna `clasificacion_poblacion.en_poblacion` y 11 grupos de edad que no se listan en «Población»; SPR con `D1` «Dosis única», `R1`, `R2` y `D2` inactiva (`17_catalogo_historico_mysql.sql`). En MongoDB, los mismos grupos en `grupo_edad` y las dimensiones `estrategia` y `grupo_destino` (`18_dimensiones_historico_mongo.js`). |
 | **v0.12** | 2026-11-11 | Redes de municipios (SPEC 59, retroalimentación de la DDRISS del 2026-11-10). Nuevas tablas `red` (por DDRISS, código `RED_{NN}` que genera el backend), `red_municipio` (un municipio en una sola red, índice único `uq_red_municipio`) y `red_trazadora` (dosis trazadoras de la red). Una red agrupa municipios; no reemplaza a los distritos. Las bases que ya existían las agregan con `12_redes_mysql.sql`, que también crea la Red No. 1 de `DDRISS_SM`. |
 | **v0.11** | 2026-11-03 | Motor de indicadores por DDRISS (SPEC 44). `corrida_calculo.ddriss_id` (NOT NULL, llave a `ddriss`): cada corrida es de una DDRISS y la vigente es una por (DDRISS, año, `mes_hasta`), con el índice `ix_corrida_vigente (ddriss_id, anio, mes_hasta, vigente)`. Así la fila departamental de `resultado_indicador` (`municipio_id` NULL) es la de la DDRISS de su corrida. Las bases que ya existían la agregan con `10_corrida_ddriss_mysql.sql`, que pasa las corridas anteriores a `DDRISS_SM`. |
 | **v0.10** | 2026-10-28 | Sesiones en el servidor (SPEC 27, asesoría del 2026-10-28). Nueva tabla `sesion`: cada inicio de sesión crea una fila y el JWT lleva su id (`sid`), así que la sesión se puede cerrar antes de que venza el token. Una sola sesión abierta por usuario, garantizada por la columna generada `usuario_abierta` con el índice único `uq_sesion_una_abierta`: un inicio de sesión nuevo cierra el anterior. Guarda el SHA-256 del refresh token de la cookie, nunca el token. Las bases que ya existían la agregan con `08_sesion_mysql.sql`. |
@@ -53,7 +54,7 @@ Entregables generados en el hilo, todos en `/mnt/project-files/diseno-bd/`:
 
 | Archivo | Contenido |
 |---|---|
-| `01_modelo_relacional_mysql.sql` | DDL de MySQL: 36 tablas (desde la v0.12), 4 vistas y datos semilla mínimos |
+| `01_modelo_relacional_mysql.sql` | DDL de MySQL: 38 tablas (desde la v0.13), 4 vistas y datos semilla mínimos |
 | `02_colecciones_mongodb.js` | 4 colecciones con validadores `$jsonSchema`, índices y documentos de ejemplo |
 | `03_documento_diseno_bd.md` | Documento de diseño con justificación, decisiones, supuestos y preguntas abiertas |
 | `04_modelo_relacional.dbml` | Modelo MySQL para dbdiagram.io, agrupado en los 4 grupos de la propuesta v2 |
@@ -92,7 +93,7 @@ Entregables generados en el hilo, todos en `/mnt/project-files/diseno-bd/`:
 
 ---
 
-## 4. MySQL: las 36 tablas
+## 4. MySQL: las 38 tablas
 
 Base de datos `vacunacion_ddriss` (MySQL 8.0, InnoDB, utf8mb4). Las tablas se agrupan según los cuatro grupos de MySQL de la propuesta v2. "→" indica una llave foránea.
 
@@ -166,6 +167,7 @@ Base de datos `vacunacion_ddriss` (MySQL 8.0, InnoDB, utf8mb4). Las tablas se ag
 **`dosis`**: dosis de cada vacuna. Su `orden` sostiene el cálculo de deserción entre dosis.
 - Columnas: `id`, `vacuna_id` → vacuna, `codigo` (D1, D2, D3, R1, UNICA…), `nombre`, `orden`, `completa_esquema` (v0.6: la dosis que cierra el esquema; con ella la persona cuenta para la cobertura), `es_trazadora` (v0.6: dosis con "porcentaje del mes" en el 5C; puede haber varias por vacuna), `activa`.
 - Las marcas de las semillas son ejemplos hasta que la DDRISS entregue el número de dosis de cada vacuna.
+- SPR (v0.13, SPEC 81, según la DDRISS): `D1` «Dosis única» (1 a < 2 años y recuperación; completa el esquema y es la trazadora), `R1` «Primer refuerzo» (18 meses), `R2` «Segundo refuerzo» (2 a 6 años) y `D2` inactiva. La «dosis única» va en `D1` porque el SPEC 15 no combina `UNICA` con dosis numeradas. Las bases que ya existían lo cambian con `17_catalogo_historico_mysql.sql`.
 - Único (`vacuna_id`, `codigo`).
 
 **`red`** (nueva en v0.12): redes de municipios de una DDRISS, como las presenta la DDRISS (por ejemplo, Red No. 1: Ixchiguán, Tajumulco, Sibinal, Tacaná y San José Ojetenam). Agrupa municipios; no reemplaza a los distritos de salud.
@@ -182,9 +184,10 @@ Base de datos `vacunacion_ddriss` (MySQL 8.0, InnoDB, utf8mb4). Las tablas se ag
 - Columnas: `red_id` → red, `dosis_id` → dosis. Llave primaria (`red_id`, `dosis_id`).
 
 **`clasificacion_poblacion`**: tipos de población que sirven de **denominador** de la cobertura.
-- Columnas: `id`, `codigo` (único), `descripcion`.
+- Columnas: `id`, `codigo` (único), `descripcion`, `en_poblacion` (v0.13, SPEC 81: `FALSE` = el grupo solo existe porque cada valor de `grupo_edad` debe estar en esta tabla, y la pestaña «Población» no lo lista).
 - Semillas (v0.6, encabezados del 5C; mismos códigos que `grupo_edad` en MongoDB): `NACIDOS_VIVOS`, `MENOR_1`, `1_A_MENOR_2`, `4_ANIOS`, `1_A_5` (v0.7: "De 1 a < 6 años", antes `1_A_4`), `MEF_15_49`, `EMBARAZADAS`.
 - Grupos del Excel anual de población de Estadística (SPEC 82, HU-14; las bases que ya existían los agregan con `16_grupos_poblacion_mysql.sql`): `1_A_4` (de 1 a 4 años; no es el `1_A_4` anterior a la v0.7), `5_A_9`, `10_14` (mismo código que el valor de `grupo_edad` que usa VPH), `15_A_19`, `20_A_24`, `25_A_39`, `40_A_49`, `50_A_59`, `60_A_MAS`, `TOTAL`, `MUJERES_10_A_54`, `TOTAL_MUJERES` y `TOTAL_HOMBRES`. En total son 20 grupos, ordenados por `id`. «< 1 año» y «Mujeres de 15-49 años» del Excel van a `MENOR_1` y `MEF_15_49`. `NACIDOS_VIVOS`, `1_A_MENOR_2`, `4_ANIOS`, `1_A_5` y `EMBARAZADAS` no vienen en el Excel y se registran a mano.
+- Grupos de edad de la producción histórica (SPEC 81, con `en_poblacion = FALSE`; las bases que ya existían los agregan con `17_catalogo_historico_mysql.sql`): `6_A_11_MESES`, `2_A_3`, `2_A_7`, `2_A_10`, `7_A_10`, `7_A_15`, `11_A_15`, `16_A_49`, `MENOR_10`, `10_ANIOS` y `15_A_MAS`.
 - No confundir con `tipo_establecimiento` ni con las dimensiones de MongoDB: estas desagregan el *numerador*.
 
 **`poblacion_objetivo`**: denominadores de cobertura, es decir cuántas personas hay por municipio, año y grupo de edad. El MSPAS la envía a inicios de año y es la misma para todas las vacunas; la registra y actualiza el Administrador (permiso `POBLACION_REGISTRAR`, provisional).
@@ -201,7 +204,7 @@ Base de datos `vacunacion_ddriss` (MySQL 8.0, InnoDB, utf8mb4). Las tablas se ag
 - Desde el SPEC 39: `EN_CIERRE` lo escribe una tarea del backend (al arrancar y cada hora) el día después de `fecha_limite_envio`, con bitácora sin usuario; ampliar la fecha límite a hoy o después lo devuelve a `ABIERTO` (SPEC 16). `CERRADO`, `cerrado_por` y `cerrado_en` los escribe `POST /periodos/{id}/cerrar`, solo desde `EN_CIERRE` y sin reportes en el ciclo, en la misma transacción que pasa los reportes aprobados del mes a `CERRADO`.
 - El backend crea la fila al abrir el mes, una por DDRISS activa (en el proyecto, solo San Marcos).
 
-### 4.3 Operación de vacunación (7 tablas)
+### 4.3 Operación de vacunación (9 tablas)
 
 **`reporte_produccion`**: el reporte mensual de un establecimiento, equivalente digital de un formulario 5C. Es la unidad que pasa por el ciclo de estados.
 - Llaves: `id`, `establecimiento_id` → establecimiento, `periodo_id` → periodo. Único (`establecimiento_id`, `periodo_id`), lo que evita reportes duplicados.
@@ -227,6 +230,16 @@ Base de datos `vacunacion_ddriss` (MySQL 8.0, InnoDB, utf8mb4). Las tablas se ag
 **`detalle_dimension`**: los valores de las dimensiones dinámicas de cada celda, una fila por dimensión. Es la forma consultable de `clave_combinacion`.
 - Columnas: `detalle_id` → detalle_produccion, `dimension_codigo` (código en `catalogo_dimensiones`), `valor_codigo`. Llave (`detalle_id`, `dimension_codigo`).
 - Es una entidad débil y se borra en cascada con su detalle. Los códigos no tienen llave foránea porque viven en MongoDB; los valida el backend.
+
+**`importacion_historica`** (v0.13, SPEC 81): cada carga de producción histórica que hace el importador de `backend/scripts/historico/` con `--escribir`.
+- Columnas: `id`, `ddriss_id` → ddriss, `anio`, `meses` (JSON con los meses importados), `archivo`, `huella` (SHA-256 del JSON), `origen` (JSON con los nombres de los tres Excel y de la correspondencia), `totales` (JSON con las dosis por mes y tipo), `ejecutada_por` (texto: el desarrollador que corrió el script, sin llave a `usuario`) e `importada_en`.
+- Una carga que reemplaza meses no borra la importación anterior; la bitácora (`IMPORTAR_HISTORICO`, módulo `SISTEMA`, `usuario_id` NULL) guarda los totales de antes y de después.
+
+**`produccion_historica`** (v0.13, SPEC 81): la producción de los meses anteriores al sistema, tomada de los tres Excel del 5C. No tiene reportes ni municipio de procedencia, porque los Excel no traen el cruce entre municipios.
+- Columnas: `id`, `importacion_id` → importacion_historica, `ddriss_id` → ddriss, `anio`, `mes` (sin llave a `periodo`), `municipio_id` → municipio, `tipo`, `vacuna_id` → vacuna, `dosis_id` → dosis, `clave_combinacion` (la misma forma que en `detalle_produccion`) y `cantidad`.
+- `tipo`: `PROPIA` (Excel 1, lo que el municipio vacunó a su población), `TOTAL` (Excel 2, producción total con Migrantes) o `ATRIBUIDA` (Excel 3, dosis por municipio de residencia). En `PROPIA` y `TOTAL`, `municipio_id` es el que vacunó (o el `9999` de Migrantes); en `ATRIBUIDA`, el de residencia.
+- Único (`ddriss_id`, `anio`, `mes`, `municipio_id`, `tipo`, `vacuna_id`, `dosis_id`, `clave_combinacion`). Las cantidades en 0 no se guardan.
+- Un mes con reportes de la DDRISS no se importa, para no contar dos veces. Volver a importar un mes borra sus filas y pone las nuevas. Los indicadores e informes la leerán en un spec posterior.
 
 **`corrida_calculo`**: cada ejecución del motor de indicadores. Hace los resultados reproducibles.
 - Columnas: `id`, `ddriss_id` → ddriss (v0.11), `anio`, `mes_hasta` (mes de corte), `disparada_por` → usuario (NULL si fue automática), `motivo` (CIERRE_PERIODO, RECTIFICACION, MANUAL, PROGRAMADA), `estado` (EN_PROCESO, COMPLETADA, FALLIDA), `iniciada_en`, `finalizada_en`, `vigente`.
@@ -326,6 +339,10 @@ Mecánica de versionado, común a las tres últimas:
 **`catalogo_dimensiones`**: las formas de desagregar la producción y sus valores permitidos. Una dimensión se reutiliza entre vacunas.
 - Campos: `codigo` (único; por ejemplo `sexo`, `grupo_edad`, `estado_embarazo`), `nombre`, `tipo` (CATEGORICA o RANGO_EDAD), `valores[]` con `codigo`, `etiqueta`, `orden`, `activo` y, si es rango de edad, `edad_min_meses` y `edad_max_meses`.
 - No se versiona: los valores solo se agregan o se desactivan, nunca se borran ni renombran, para que los códigos guardados en `detalle_dimension` sigan siendo válidos.
+- Producción histórica (SPEC 81; las bases que ya existían lo agregan con `18_dimensiones_historico_mongo.js`):
+  - `grupo_edad` suma los rangos del 5C que faltaban, los mismos de `clasificacion_poblacion` con `en_poblacion = FALSE`;
+  - `estrategia` (`REGULAR`, `CAMPANIA`): la campaña no cuenta para la cobertura regular;
+  - `grupo_destino` (`PRIORIZADOS`, `EMBARAZADAS_PERSONAL_SALUD`): los grupos del 5C que no son un rango de edad.
 
 **`esquemas_captura`**: el "molde" del formulario de cada vacuna. A partir de él, React genera el formulario.
 - `vacuna` (`id` y `codigo` de MySQL), `version`, `estado`, `vigencia`, `version_anterior_id` (la versión anterior **del mismo territorio**: la cadena de esa DDRISS o la nacional).

@@ -39,7 +39,9 @@ async function verificarAnioEnCalendario(ejecutor, anio) {
 }
 
 async function listarGrupos(ejecutor) {
-  const [filas] = await ejecutor.query('SELECT id, codigo, descripcion FROM clasificacion_poblacion ORDER BY id');
+  const [filas] = await ejecutor.query(
+    'SELECT id, codigo, descripcion FROM clasificacion_poblacion WHERE en_poblacion = TRUE ORDER BY id',
+  );
   return filas;
 }
 

@@ -6411,8 +6411,11 @@ paths:
 
         **Alcance.** La tabla `bitacora` no guarda la DDRISS; se deduce del autor. Se ven las filas cuyo `usuario_id`
         es de un empleado de la DDRISS del usuario, y los intentos de inicio de sesión fallidos (`usuario_id` nulo)
-        cuyo `nombre_usuario_intento` es el nombre de usuario de una cuenta de su DDRISS. Las filas automáticas (sin
-        usuario ni intento) y las de otras DDRISS no se ven. Un usuario sin DDRISS recibe la lista vacía.
+        cuyo `nombre_usuario_intento` es el nombre de usuario de una cuenta de su DDRISS. También se ven las
+        importaciones de la producción histórica de su DDRISS (`IMPORTAR_HISTORICO`, SPEC 81): las corre un
+        desarrollador con un script, sin `usuario` ni intento, y la DDRISS sale de su `importacion_historica`. Las
+        demás filas automáticas (sin usuario ni intento) y las de otras DDRISS no se ven. Un usuario sin DDRISS recibe
+        la lista vacía.
 
         **Filtros.** Se combinan entre sí. `desde` y `hasta` son días de Guatemala e incluyen los extremos; sin ellos
         no hay límite de fechas (el rango de 30 días por defecto lo pone la pantalla). `usuarioId` trae también los

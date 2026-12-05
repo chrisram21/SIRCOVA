@@ -95,8 +95,10 @@ export default function TablaBitacora({ registros }) {
                       <span className="block font-medium">{registro.usuario.nombre}</span>
                       <span className="block text-xs text-muted-foreground">{registro.usuario.rol.nombre}</span>
                     </>
+                  ) : registro.nombreUsuarioIntento ? (
+                    <span className="block font-medium">Intento: {registro.nombreUsuarioIntento}</span>
                   ) : (
-                    <span className="block font-medium">Intento: {registro.nombreUsuarioIntento ?? SIN_VALOR}</span>
+                    <span className="block font-medium">{SIN_VALOR}</span>
                   )}
                 </TableCell>
                 <TableCell>
