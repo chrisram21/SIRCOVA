@@ -19,4 +19,4 @@ Carpeta: `specs/produccion/` · 10 specs · [[Inicio]]
 - [[SPEC 33]] — Validación automática del reporte en borrador · *Implementado* · [[HU-25]]
 - [[SPEC 42]] — Historial de estados del reporte · *Implementado* · [[HU-34]]
 - [[SPEC 80]] — Corrección HU-21 Tabla de municipios en la tarjeta B de la captura · *Implementado* · Corrección
-- [[SPEC 81]] — Importar la producción histórica de los Excel del 5C · *Aprobado* · Retroalimentación
+- [[SPEC 81]] — Importar la producción histórica de los Excel del 5C · *Implementado* · Retroalimentación

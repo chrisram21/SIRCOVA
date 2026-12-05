@@ -41,4 +41,4 @@ tags: ["spec", "modulo/configuracion", "origen/historia"]
 - [[SPEC 31]] — Vacunas base y vacunas agregadas al reporte · *Implementado*
 - [[SPEC 32]] — Reglas de validación por DDRISS, con versiones y activación · *Implementado*
 - [[SPEC 63]] — HU-46 Agrupar el informe por una dimensión · *Implementado*
-- [[SPEC 81]] — Importar la producción histórica de los Excel del 5C · *Aprobado*
+- [[SPEC 81]] — Importar la producción histórica de los Excel del 5C · *Implementado*

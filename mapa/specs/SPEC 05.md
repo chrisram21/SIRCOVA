@@ -60,5 +60,5 @@ tags: ["spec", "modulo/acceso-y-seguridad", "origen/historia"]
 - [[SPEC 59]] — Catálogo de redes de municipios · *Implementado*
 - [[SPEC 64]] — HU-47 Exportar informes a Excel · *Implementado*
 - [[SPEC 70]] — HU-54 Consultar la auditoría · *Implementado*
-- [[SPEC 81]] — Importar la producción histórica de los Excel del 5C · *Aprobado*
+- [[SPEC 81]] — Importar la producción histórica de los Excel del 5C · *Implementado*
 - [[SPEC 82]] — Importar la población desde Excel · *Implementado*

@@ -14,5 +14,5 @@ No nace de una historia: sale de la retroalimentación de un sprint review con l
   - ninguna (correcciones del Sprint 4, documento «Spec H» de Chris, retroalimentación del sprint review con la DDRISS del 2026-11-10)
 - [[SPEC 61]] — Pestaña «Producción» en Indicadores · *Implementado*
   - ninguna (correcciones del Sprint 4, documento «Spec I» de Chris, retroalimentación del sprint review con la DDRISS del 2026-11-10)
-- [[SPEC 81]] — Importar la producción histórica de los Excel del 5C · *Aprobado*
+- [[SPEC 81]] — Importar la producción histórica de los Excel del 5C · *Implementado*
   - ninguna (decisión del equipo del 2026-11-26 para la puesta en producción)

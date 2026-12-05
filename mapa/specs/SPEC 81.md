@@ -2,7 +2,7 @@
 numero: 81
 titulo: "Importar la producción histórica de los Excel del 5C"
 modulo: "Producción"
-estado: "Aprobado"
+estado: "Implementado"
 origen: "Retroalimentación"
 historias: []
 archivo: "specs/produccion/81-importar-produccion-historica.md"
@@ -15,7 +15,7 @@ tags: ["spec", "modulo/produccion", "origen/retroalimentacion"]
 
 - **Spec completo:** [[specs/produccion/81-importar-produccion-historica|abrir el spec]]
 - **Módulo:** [[Módulo Producción]]
-- **Estado:** Aprobado
+- **Estado:** Implementado
 - **Origen:** [[Origen - Retroalimentación]]
 - **Texto del encabezado:** ninguna (decisión del equipo del 2026-11-26 para la puesta en producción)
 
