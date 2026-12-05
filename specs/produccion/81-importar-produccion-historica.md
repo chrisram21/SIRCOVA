@@ -1,6 +1,6 @@
 # SPEC 81 — Importar la producción histórica de los Excel del 5C
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Historia:** ninguna (decisión del equipo del 2026-11-26 para la puesta en producción)
 > **Origen:** retroalimentacion
 > **Depende de:** SPEC 05, SPEC 13, SPEC 15, SPEC 18, SPEC 19, SPEC 20 y SPEC 70
