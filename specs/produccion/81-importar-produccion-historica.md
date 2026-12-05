@@ -30,23 +30,17 @@ Cada hoja (enero a diciembre y «consolidado») tiene una fila por municipio (12
 - Las columnas sin vacuna, dosis o dimensión en el catálogo se dan de alta antes de importar, desde las pantallas de Vacunas (SPEC 15) y Dimensiones (SPEC 18), después de validarlas con la DDRISS.
 - Hay dos specs: este (tabla, archivos y carga) y otro posterior para que indicadores, informes, Producción y el mapa lean el histórico.
 
-## Pausa (2026-11-26, actualizada el 2026-11-30)
+## Cómo se hizo (2026-11-26 a 2026-12-05)
 
-**El spec está en pausa antes del cierre.** Los pasos 1 a 7 están hechos (el 7, en Aiven como año 2005, ver «Para retomar»). Falta que el equipo lea `datos/incongruencias-2026.md` y confirme los meses, revisar los criterios de aceptación y pasar el spec a Implementado. Historia: el 2026-11-27 llegaron los Excel nuevos de 2026 y el paso 2 se repitió con ellos; el 2026-11-29 la DDRISS respondió las preguntas pendientes (abajo) y se hicieron el 2b, la correspondencia y la unión; el 2026-11-30, la carga de prueba y el arreglo de «Auditoría».
+Los pasos 1 a 7 están hechos y los criterios de aceptación se revisaron el 2026-12-05.
 
-**Hecho:**
+- **2026-11-27:** llegaron los Excel nuevos de 2026 (`5C Inmunizaciones 2026.xlsx`, `5C Inmunizaciones OTROS MUNICIPIOS  2026.xlsx` y `COBERTURA2026.xlsx`, con enero a octubre) y el paso 2 se repitió con ellos.
+- **2026-11-28:** pasos 4 a 6 (importador, pruebas, `README.md` y notas).
+- **2026-11-29:** la DDRISS respondió las preguntas (abajo) y se hicieron el 2b, la correspondencia y la unión (paso 3).
+- **2026-11-30:** carga de prueba en Aiven como año 2005 (paso 7) y arreglo de «Auditoría».
+- **2026-12-05:** el equipo confirmó los meses del informe: entran enero a octubre. Noviembre se agrega en producción (ver «Para producción»).
 
-- Paso 1 completo. Las tablas están en el `01` y en el `15`, y la v0.13 en `CONTEXTO BD.md`. El `15` **ya se corrió en la base de prueba de Aiven** (dos veces, sin error): las dos tablas existen y están vacías.
-- Paso 2, segunda versión (2026-11-27), con los Excel nuevos:
-  - Son `5C Inmunizaciones 2026.xlsx` (Excel 1), `5C Inmunizaciones OTROS MUNICIPIOS  2026.xlsx` (Excel 2) y `COBERTURA2026.xlsx` (Excel 3).
-  - Traen datos de enero a octubre en los tres, y el Excel 3 ya no es igual al Excel 1.
-  - `backend/scripts/historico/columnas-5c-2026.json` tiene 55 correspondencias seguras con datos, 31 con `por_confirmar` (29 con datos) y 13 ignoradas.
-  - Hay 43 encabezados con datos que piden altas o una decisión.
-  - El catálogo de la base de prueba es igual a la semilla: todavía no hay altas.
-- `.gitignore` con `backend/scripts/historico/datos/`.
-- Pasos 4 a 6 completos (2026-11-28): `importador.js`, `importar.mjs`, `tests/historico.test.js`, `README.md` y las notas.
-
-**Solo en la máquina de Chris (fuera de git):** `backend/scripts/historico/datos/GUIA-UNION-EXCEL.md`, que es la guía para unir los Excel, y `datos/correspondencia-pendientes-2026.md`, con el detalle de cada encabezado pendiente. Lo esencial de los dos está en este spec. El SPEC 82 los subió a `main` por error (`7dfb78f`), porque la regla del `.gitignore` solo estaba en esta rama. Esta rama los saca de git, aunque siguen en el historial.
+**Solo en la máquina de Chris (fuera de git):** la carpeta `backend/scripts/historico/datos/`, con `historico-2026.json`, `historico-2005.json`, `incongruencias-2026.md`, la guía de la unión (`GUIA-UNION-EXCEL.md`) y `correspondencia-pendientes-2026.md`. Lo esencial de las dos guías está en este spec. El SPEC 82 subió las dos guías a `main` por error (`7dfb78f`), porque la regla del `.gitignore` solo estaba en esta rama. Esta rama las saca de git, aunque siguen en el historial.
 
 **Respuestas de la DDRISS (reunión del 2026-11-29).** Las cifras son las dosis de enero a octubre de 2026, en el orden Excel 1 · Excel 2 · Excel 3.
 
@@ -116,17 +110,22 @@ Cada hoja (enero a diciembre y «consolidado») tiene una fila por municipio (12
     - La columna nueva `clasificacion_poblacion.en_poblacion` (`BOOLEAN`, por omisión `TRUE`) los deja en `FALSE`, y la pestaña «Población» solo lista los que están en `TRUE`.
     - Se agrega a la v0.13, que todavía no está en `main`.
 
-**Para retomar:**
+**Resultado:**
 
-1. ~~Hacer el paso 2b y pasar las respuestas a `columnas-5c-2026.json`~~ (hecho el 2026-11-29: 140 entradas, 126 con correspondencia y 14 ignoradas, sin `por_confirmar`; cada encabezado con datos de las hojas de los meses tiene entrada, y todos los códigos existen en Aiven y Atlas).
-2. ~~Seguir con el paso 3 (unión)~~ (hecho el 2026-11-29: `datos/historico-2026.json` con enero a octubre, 37 415 filas, y `datos/incongruencias-2026.md`). **La columna A del 5C es el «No. Orden» del MSPAS, no el código INE:** el municipio se saca del nombre de la columna B, como en el SPEC 82. Falta que el equipo lea el informe y confirme los meses.
-3. Paso 7 en Aiven (2026-11-30), **cargado como año 2005** para no borrar los reportes de prueba de 2026 (enero a octubre chocan con 31, 31, …, 27 y 8 reportes de la semilla): `datos/historico-2005.json` es el de 2026 con `"anio": 2005` y nada más cambiado. Importación 6, 37 415 filas; por mes y tipo, y celda por celda, la base es igual al JSON, sin cantidades en 0; la bitácora tiene su fila `IMPORTAR_HISTORICO` (id 36396). La carga real de 2026 (`historico-2026.json`) va en la base de producción, que no tiene reportes. «Auditoría» no mostraba la fila (el alcance por DDRISS ocultaba las filas sin usuario ni intento): se arregló (decisión de la «Auditoría») y ya se ve, con «—» como usuario.
-4. **Siguiente sesión, para cerrar el spec:**
-   - Que el equipo lea `datos/incongruencias-2026.md` y confirme los meses que entran (hoy entran enero a octubre). Si se deja fuera un mes, se vuelve a generar el JSON sin ese mes.
-   - Revisar los criterios de aceptación uno por uno. Dos quedan distintos en Aiven por la carga como 2005: el de los totales de la base contra los Excel (cuadran, pero con el año 2005) y el de «Auditoría» (se ve la importación 6). Las pruebas afectadas ya pasaron por paso; falta la suite completa del backend (la corre Chris al final del día) y la del frontend.
-   - Pasar el spec a Implementado, correr `node scripts/mapa-obsidian.mjs` y abrir el PR.
-   - Las filas de 2005 (importación 6) pueden quedarse en Aiven como datos de prueba; si estorban: `DELETE FROM produccion_historica WHERE importacion_id = 6` y después la fila 6 de `importacion_historica`. La de la bitácora no se borra.
-   - Al pasar a producción: con el `.env` de producción, correr el `15`, el `17`, el `18` y el `19`, y después `importar.mjs --archivo scripts/historico/datos/historico-2026.json --autor "…"`, primero sin `--escribir` y luego con él (orden en `backend/scripts/historico/README.md`). `historico-2026.json` y `historico-2005.json` están solo en la máquina de Chris (`datos/`, fuera de git).
+- **Correspondencia (2026-11-29):** `columnas-5c-2026.json` tiene 140 entradas, 126 con correspondencia y 14 ignoradas, sin `por_confirmar`. Cada encabezado con datos de las hojas de los meses tiene entrada, y todos los códigos existen en Aiven y Atlas.
+- **Unión (2026-11-29):** `datos/historico-2026.json` (enero a octubre, 37 415 filas) y `datos/incongruencias-2026.md`. **La columna A del 5C es el «No. Orden» del MSPAS, no el código INE:** el municipio se saca del nombre de la columna B, como en el SPEC 82.
+- **Carga de prueba en Aiven (2026-11-30), como año 2005**, para no borrar los reportes de prueba de 2026 (enero a octubre chocan con 31, 31, …, 27 y 8 reportes de la semilla).
+  - `datos/historico-2005.json` es el de 2026 con `"anio": 2005` y nada más cambiado.
+  - Importación 6, 37 415 filas. Por mes y tipo, y celda por celda, la base es igual al JSON, sin cantidades en 0. La bitácora tiene su fila `IMPORTAR_HISTORICO` (id 36396).
+  - «Auditoría» no mostraba la fila (el alcance por DDRISS ocultaba las filas sin usuario ni intento). Se arregló y ya se ve, con «—» como usuario.
+  - Las filas de 2005 pueden quedarse en Aiven como datos de prueba. Si estorban: `DELETE FROM produccion_historica WHERE importacion_id = 6` y después la fila 6 de `importacion_historica`. La de la bitácora no se borra.
+
+**Para producción:**
+
+1. La base de producción es nueva y se crea con el `01` y el `02` de esta rama, que ya traen las tablas, las dosis de SPR, `en_poblacion`, los grupos de edad y las dimensiones nuevas: **no hace falta correr el `15`, el `17` ni el `18`**. Esos tres scripts solo sirven para bases creadas antes del SPEC 81.
+2. El esquema de SPR (v1 y v2) es un dato de prueba del `04`. El `19` solo sirve en una base que ya tenga la v1 nacional de SPR: sin ella termina con «No hay una v1 nacional VIGENTE de SPR».
+3. Con el `.env` de producción y desde `backend/`: `node scripts/historico/importar.mjs --archivo scripts/historico/datos/historico-2026.json --autor "…"`, primero sin `--escribir` y luego con él (orden en `backend/scripts/historico/README.md`).
+4. **Noviembre de 2026** (decisión del 2026-12-05): cuando la DDRISS tenga los tres Excel con noviembre, se vuelve a hacer la unión con los mismos Excel y la misma correspondencia y se importa ese mes, siempre que producción no tenga reportes de noviembre (si los tiene, el importador rechaza el mes). Volver a importar un mes solo reemplaza ese mes.
 
 **Relación con HU-14:** la importación de la población (HU-14) ya está hecha en el SPEC 82, dentro del sistema. No comparte código con este.
 
@@ -417,25 +416,27 @@ docs/base-de-datos/CONTEXTO BD.md                  ← v0.13
 
 ## Criterios de aceptación
 
-- [ ] `15_produccion_historica_mysql.sql` crea `importacion_historica` y `produccion_historica` y se puede correr dos veces sin error. El `01` trae las mismas tablas.
-- [ ] Fuera de las dos tablas nuevas y de `clasificacion_poblacion.en_poblacion`, ninguna tabla, vista ni colección cambia de estructura, y `backend/package.json` y `frontend/package.json` no cambian.
-- [ ] Sobre el catálogo:
+Revisados el 2026-12-05. Dos se comprobaron en Aiven con la carga como año 2005 (ver «Cómo se hizo»).
+
+- [x] `15_produccion_historica_mysql.sql` crea `importacion_historica` y `produccion_historica` y se puede correr dos veces sin error. El `01` trae las mismas tablas.
+- [x] Fuera de las dos tablas nuevas y de `clasificacion_poblacion.en_poblacion`, ninguna tabla, vista ni colección cambia de estructura, y `backend/package.json` y `frontend/package.json` no cambian.
+- [x] Sobre el catálogo:
   - el `17` y el `18` se pueden correr dos veces sin error ni filas repetidas;
   - el `01` y el `02` traen las mismas dosis y los mismos valores;
   - SPR `D2` queda inactiva, sin borrarse;
   - cada valor nuevo de `grupo_edad` está en `clasificacion_poblacion` con `en_poblacion = FALSE`, y «Población» sigue mostrando solo los 20 grupos de antes.
-- [ ] El esquema nacional de SPR v2 (`D1` y `R1` en «De 1 a < 2 años»; `D1` y `R2` en «De 1 a < 6 años») está VIGENTE desde el 2026-12-01 y la v1 en HISTORICO hasta el 2026-11-30. SPR `D1` se llama «Dosis única» y completa el esquema.
-- [ ] `columnas-5c-2026.json` cubre cada columna con datos de los tres Excel de 2026, con su correspondencia o un `ignorar` de columna calculada.
-- [ ] `historico-2026.json` y `incongruencias-2026.md` existen en `backend/scripts/historico/datos/`, y esa carpeta no está en git.
-- [ ] El informe lista las incongruencias por mes y dice qué meses entran y por qué. Ningún valor del JSON se corrigió.
-- [ ] Sin `--escribir`, el importador no escribe nada en ninguna base.
-- [ ] Con un solo error, el importador termina con código 1 y no escribe nada.
-- [ ] Un mes con un reporte de la DDRISS, en cualquier estado, se rechaza.
-- [ ] Volver a importar un mes reemplaza sus filas y deja intactos los otros meses.
-- [ ] Cada carga deja una fila `IMPORTAR_HISTORICO` (módulo `SISTEMA`) en la bitácora, con los totales y el autor, y «Auditoría» la muestra con la etiqueta «Importación histórica».
-- [ ] `produccion_historica` no guarda cantidades en 0, y su `clave_combinacion` sigue la forma de `claveCombinacion`.
-- [ ] En la base de prueba, los totales por mes y tipo de `produccion_historica` coinciden con las columnas con correspondencia de los Excel.
-- [ ] `tests/historico.test.js` pasa y no deja filas de 2019 en las dos tablas.
+- [x] El esquema nacional de SPR v2 (`D1` y `R1` en «De 1 a < 2 años»; `D1` y `R2` en «De 1 a < 6 años») está VIGENTE desde el 2026-12-01 y la v1 en HISTORICO hasta el 2026-11-30. SPR `D1` se llama «Dosis única» y completa el esquema.
+- [x] `columnas-5c-2026.json` cubre cada columna con datos de los tres Excel de 2026, con su correspondencia o un `ignorar` de columna calculada.
+- [x] `historico-2026.json` y `incongruencias-2026.md` existen en `backend/scripts/historico/datos/`, y esa carpeta no está en git.
+- [x] El informe lista las incongruencias por mes y dice qué meses entran y por qué. Ningún valor del JSON se corrigió.
+- [x] Sin `--escribir`, el importador no escribe nada en ninguna base.
+- [x] Con un solo error, el importador termina con código 1 y no escribe nada.
+- [x] Un mes con un reporte de la DDRISS, en cualquier estado, se rechaza.
+- [x] Volver a importar un mes reemplaza sus filas y deja intactos los otros meses.
+- [x] Cada carga deja una fila `IMPORTAR_HISTORICO` (módulo `SISTEMA`) en la bitácora, con los totales y el autor, y «Auditoría» la muestra con la etiqueta «Importación histórica». En Aiven se ve la importación 6 (año 2005).
+- [x] `produccion_historica` no guarda cantidades en 0, y su `clave_combinacion` sigue la forma de `claveCombinacion`.
+- [x] En la base de prueba, los totales por mes y tipo de `produccion_historica` coinciden con las columnas con correspondencia de los Excel. Se comprobó con la carga como año 2005, que es la de 2026 con el año cambiado.
+- [x] `tests/historico.test.js` pasa (31 pruebas, 2026-12-05) y no deja filas de 2019 en las dos tablas.
 
 ## Decisiones
 
