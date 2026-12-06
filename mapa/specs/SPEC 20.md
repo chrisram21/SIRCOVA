@@ -40,3 +40,4 @@ tags: ["spec", "modulo/configuracion", "origen/historia"]
 - [[SPEC 62]] — HU-45 Generar informes con filtros · *Implementado*
 - [[SPEC 71]] — HU-55 Historial de cambios de configuración · *Implementado*
 - [[SPEC 81]] — Importar la producción histórica de los Excel del 5C · *Implementado*
+- [[SPEC 83]] — Despliegue con Docker en DigitalOcean · *Aprobado*
