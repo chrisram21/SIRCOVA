@@ -96,17 +96,21 @@ Resumen de esas reglas:
 ├── README.md
 ├── AGENTS.md
 ├── CLAUDE.md
+├── docker-compose.yml     ← web (Caddy + frontend), backend, mysql y mongo
+├── .env.produccion.example
+├── despliegue/            ← scripts de arranque de las bases, copia de datos, respaldo y guía del servidor
 ├── docs/
 │   ├── contexto/          ← resumen de la propuesta del proyecto
 │   ├── base-de-datos/     ← documento de diseño, contexto de BD, diagramas, guía de instalación local
 │   ├── backend/           ← INSTRUCCIONES_BACKEND.md
 │   ├── mockups/           ← descripción de pantallas y pantallas de referencia (pantallas/*.html)
+│   ├── despliegue/        ← plan y contexto del despliegue en DigitalOcean
 │   └── SPECS/             ← HISTORIAS_DE_USUARIO.md
 ├── specs/                 ← un spec por historia de usuario, por módulo ({modulo}/NN-slug.md)
 ├── backend/
 │   ├── openapi.yaml
 │   ├── .env.example       ← variables sin valores reales
-│   ├── docker-compose.yml
+│   ├── Dockerfile
 │   ├── db/                ← 01_modelo_relacional_mysql.sql y 02_colecciones_mongodb.js
 │   └── src/
 │       ├── app.js, server.js
@@ -116,6 +120,7 @@ Resumen de esas reglas:
 └── frontend/              ← React + Vite
     ├── components.json    ← configuración de shadcn
     ├── .env.example
+    ├── Dockerfile, Caddyfile
     └── src/
         ├── main.jsx, App.jsx
         ├── index.css      ← Tailwind y variables del tema (colores del MSPAS)
@@ -146,6 +151,19 @@ Requisitos: Node.js 24 LTS (24.22.1 o posterior). El desarrollo se hace contra l
 Alternativa sin conexión: Docker Desktop o MySQL 8 y MongoDB 7 instalados, con las bases creadas por los scripts de `backend/db/` según la [guía de instalación local](docs/base-de-datos/GUIA%20DE%20INSTALACION%20DE%20BASE%20DE%20DATOS.docx). Atención: cada script borra y recrea su base.
 
 Los comandos exactos del backend en el paso 3 quedan **pendientes**.
+
+### Despliegue con Docker
+
+Todo el sistema (Caddy con el frontend, backend, MySQL 8.4 y MongoDB 7 en réplica `rs0`) corre con el `docker-compose.yml` de la raíz, igual en Docker Desktop que en el servidor. En local, desde la raíz:
+
+1. `cp .env.produccion.example .env` y llenar las contraseñas y claves (cada una con `openssl rand -hex 32`; `CUI_HMAC_CLAVE`, la del equipo).
+2. `mkdir -p certs && openssl rand -base64 756 > certs/mongo-keyfile` (en Git Bash; en PowerShell, `openssl … -out certs/mongo-keyfile`).
+3. `docker compose up -d --build` y abrir `https://localhost` (el certificado es interno de Caddy: el navegador avisa la primera vez).
+4. Con las bases vacías, copiar los datos de prueba con `despliegue/copiar_datos_prueba.sh`, o crear el primer usuario con `docker compose exec -it backend node scripts/crear-usuario.js`.
+
+- MySQL queda en `127.0.0.1:3307` y Mongo en `127.0.0.1:27018`, solo desde la misma máquina. En Compass, la URI lleva `directConnection=true` (`mongodb://admin:<MONGO_ROOT_PASSWORD>@127.0.0.1:27018/?authSource=admin&directConnection=true`); sin eso intenta conectarse a `mongo:27017`, el nombre del nodo dentro de Docker.
+- `docker compose down` apaga los contenedores y conserva los datos. **`docker compose down -v` borra los volúmenes de las bases: solo se usa en local, nunca en el servidor.**
+- El servidor (Droplet, certificados, actualizaciones, respaldos y túnel SSH) está en [`despliegue/GUIA_SERVIDOR.md`](despliegue/GUIA_SERVIDOR.md).
 
 ## 9. Convenciones
 

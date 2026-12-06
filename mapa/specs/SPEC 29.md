@@ -26,7 +26,7 @@ tags: ["spec", "modulo/plataforma", "origen/hotfix"]
 
 ## Lo usan
 
-Ningún spec depende de este todavía.
+- [[SPEC 83]] — Despliegue con Docker en DigitalOcean · *Implementado*
 
 ## Documentos relacionados
 

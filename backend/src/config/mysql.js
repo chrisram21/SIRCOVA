@@ -8,7 +8,7 @@ const pool = mysql.createPool({
   user: entorno.mysql.usuario,
   password: entorno.mysql.contrasena,
   database: entorno.mysql.baseDatos,
-  ssl: { ca: fs.readFileSync(entorno.mysql.rutaCertificado) },
+  ssl: entorno.mysql.rutaCertificado ? { ca: fs.readFileSync(entorno.mysql.rutaCertificado) } : undefined,
   connectTimeout: 5000,
   connectionLimit: 10,
 });

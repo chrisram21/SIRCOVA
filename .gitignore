@@ -69,6 +69,7 @@ web_modules/
 .env
 .env.*
 !.env.example
+!.env.produccion.example
 
 # Certificados (CA de Aiven y otros)
 certs/
@@ -165,3 +166,6 @@ vite.config.ts.timestamp-*
 
 # Producción histórica (SPEC 81): datos reales de la DDRISS, la guía de la unión y los archivos generados
 backend/scripts/historico/datos/
+
+# Respaldos de despliegue/respaldar.sh en el servidor (SPEC 83): datos del personal
+respaldos/

@@ -18,6 +18,8 @@ import auditoriaRoutes from './modulos/auditoria/auditoria.routes.js';
 import { rutaNoEncontrada, manejarErrores } from './middlewares/errores.js';
 
 const app = express();
+// Detrás de Caddy (que pone la IP real de Cloudflare en X-Forwarded-For), para que req.ip llegue a la bitácora.
+app.set('trust proxy', 1);
 const documentoOpenapi = YAML.parse(fs.readFileSync(entorno.rutaOpenapi, 'utf8'));
 
 // credentials: para que el navegador mande y guarde la cookie del refresh token. exposedHeaders: para que el

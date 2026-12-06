@@ -6,7 +6,7 @@ tags: ["inicio"]
 
 > [!info] Nota generada por `scripts/mapa-obsidian.mjs`: no la edites a mano, se reescribe.
 
-82 specs · 58 de 64 historias con spec · 82 Implementado
+83 specs · 58 de 64 historias con spec · 83 Implementado
 
 Primera vez aquí: [[Cómo usar el mapa]].
 
@@ -20,13 +20,13 @@ Primera vez aquí: [[Cómo usar el mapa]].
 - [[Módulo Revisión]] (10)
 - [[Módulo Indicadores]] (15)
 - [[Módulo Informes]] (9)
-- [[Módulo Plataforma]] (7)
+- [[Módulo Plataforma]] (8)
 
 ## Por origen
 
 - Historia de usuario: 58
 - [[Origen - Ajuste de una HU]]: 9
-- [[Origen - Corrección]]: 10
+- [[Origen - Corrección]]: 11
 - [[Origen - Retroalimentación]]: 4
 - [[Origen - Hotfix]]: 1
 
