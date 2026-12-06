@@ -1,0 +1,105 @@
+# Sin límite, Docker guarda los logs completos y pueden llenar el disco del Droplet.
+x-logs: &logs
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+services:
+  web:
+    build: ./frontend
+    <<: *logs
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMINIO: ${DOMINIO}
+      CADDY_TLS: ${CADDY_TLS}
+    volumes:
+      - caddy_data:/data
+      - ./certs/origen:/certs:ro
+    # Solo iniciado, no sano: el sitio carga aunque falle una base.
+    depends_on:
+      backend:
+        condition: service_started
+
+  # Una sola copia: las tareas de cierre y de alertas corren con setInterval.
+  backend:
+    build: ./backend
+    <<: *logs
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      TZ: America/Guatemala
+    depends_on:
+      mysql:
+        condition: service_healthy
+      mongo:
+        condition: service_healthy
+
+  # Sin env_file: con MYSQL_USER y MYSQL_PASSWORD la imagen crearía app_backend con todos los permisos.
+  mysql:
+    image: mysql:8.4
+    <<: *logs
+    restart: unless-stopped
+    command: --innodb-buffer-pool-size=256M
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      APP_MYSQL_BASE: ${MYSQL_DATABASE}
+      APP_MYSQL_USUARIO: ${MYSQL_USER}
+      APP_MYSQL_CONTRASENA: ${MYSQL_PASSWORD}
+    ports:
+      - "127.0.0.1:3307:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./despliegue/mysql:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_ROOT_PASSWORD\" mysqladmin ping -h 127.0.0.1 -uroot --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  # Réplica de un nodo: las transacciones de MongoDB (bitácora de configuración) la necesitan.
+  mongo:
+    image: mongo:7
+    <<: *logs
+    restart: unless-stopped
+    # El keyfile se copia porque la carpeta montada desde Windows no admite chmod 400.
+    entrypoint:
+      - bash
+      - -c
+      - |
+        cp /run/llave/mongo-keyfile /etc/mongo-keyfile
+        chmod 400 /etc/mongo-keyfile
+        chown 999:999 /etc/mongo-keyfile
+        exec docker-entrypoint.sh mongod --replSet rs0 --keyFile /etc/mongo-keyfile --bind_ip_all --wiredTigerCacheSizeGB 0.25
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USER}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD}
+      APP_MONGO_URI: ${MONGO_URI}
+    ports:
+      - "127.0.0.1:27018:27017"
+    volumes:
+      - mongo_data:/data/db
+      - ./despliegue/mongo:/docker-entrypoint-initdb.d:ro
+      - ./certs/mongo-keyfile:/run/llave/mongo-keyfile:ro
+    # Inicia la réplica la primera vez (los scripts de arranque corren en un Mongo temporal sin réplica) y da sano
+    # solo cuando el nodo es primario.
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          mongosh --quiet -u "$$MONGO_INITDB_ROOT_USERNAME" -p "$$MONGO_INITDB_ROOT_PASSWORD"
+          --authenticationDatabase admin --eval
+          "try { if (rs.status().myState !== 1) quit(1) }
+          catch (e) { rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'mongo:27017' }] }); quit(1) }"
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
+
+volumes:
+  caddy_data:
+  mysql_data:
+  mongo_data:

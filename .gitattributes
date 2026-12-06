@@ -2,3 +2,5 @@
 # saldrían como modificados sin ningún cambio real.
 mapa/** text eol=lf
 .obsidian/*.json text eol=lf
+# Un .sh con CRLF falla dentro del contenedor ($'\r': command not found).
+*.sh text eol=lf
