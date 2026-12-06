@@ -79,3 +79,20 @@ Estos puntos reemplazan lo que digan las secciones anteriores o el plan v2.
 - **Variables:** el backend usa 15 en producción. `PRUEBA_USUARIO` y `PRUEBA_CONTRASENA` solo sirven para `npm test` y no van en `.env.produccion.example`.
 - **AGENTS.md:** actualizar la versión del modelo a MySQL v0.13.
 - **`db/19` en base limpia:** no aplica (el `02` no siembra SPR). Pregunta para enero: cómo se cargan los esquemas reales validados con la DDRISS y si Administración puede crear un esquema nacional cuando no existe ninguno. No bloquea la preproducción.
+
+### Ajustes del SPEC 83 (`specs/plataforma/83-despliegue-docker.md`, probado en Docker Desktop el 2026-12-05)
+
+Reemplazan lo que digan los puntos anteriores de esta sección o el plan v2.
+
+- **`app_backend`** no sale de `usuarios.sql` ni de `usuarios_mongo.js`: lo crean los scripts de arranque `despliegue/mysql/01-usuario-app.sh` (un `.sql` no lee el `.env`) y `despliegue/mongo/01-usuario-app.js`, montados como `docker-entrypoint-initdb.d`. Solo corren con el volumen vacío.
+- **Permisos de `app_backend` sobre toda la base** (`SELECT, INSERT, UPDATE, DELETE, EXECUTE`), no tabla por tabla: MySQL no quita un permiso de una sola tabla si se dio sobre la base. `bitacora` e `historial_estado_reporte` los protegen los triggers del `06` y el `09` (probado: un `UPDATE bitacora` de `app_backend` falla).
+- **`mysql` y `mongo` reciben sus variables una por una**, no el `.env`: con `MYSQL_USER` la imagen crearía `app_backend` con todos los permisos.
+- **La réplica `rs0` la inicia el *healthcheck* de `mongo`**, no un script de arranque ni un paso a mano. `backend` espera a que `mysql` y `mongo` estén sanos. El keyfile se monta en `/run/llave/` y el contenedor lo copia a `/etc/mongo-keyfile`.
+- **Puertos de las bases:** solo `127.0.0.1:3307` (MySQL) y `127.0.0.1:27018` (Mongo), para no chocar con XAMPP en local. Compass necesita `directConnection=true`.
+- **Certificado de origen:** en `/opt/sircova/certs/origen/origen.pem` y `origen-key.pem` (se monta `certs/origen` en `/certs`).
+- **Logs de Docker:** `json-file` con 10 MB × 3 archivos por servicio.
+- **MySQL 8.4 funcionó:** `app_backend` sin SSL con `caching_sha2_password`, triggers y carga del volcado de Aiven. No hace falta pasar a 8.0.
+- **Copia de datos:** `despliegue/copiar_datos_prueba.sh`. Además de quitar los `DEFINER=`, quita el `;` que los triggers de Aiven guardan al final de su cuerpo (mysqldump lo deja dentro de `/*!50003 … */` y la carga falla). Los respaldos de las bases de Docker ya no lo necesitan: se restauran directo.
+- **Respaldo:** `despliegue/respaldar.sh`; cron, copia semanal fuera del servidor y restauración en `despliegue/GUIA_SERVIDOR.md`.
+- **`/salud` da 200 con las bases vacías** (solo hace `SELECT 1` y `ping`), así que `backend` sale sano aunque falten las tablas.
+- **Tiempos medidos en local** (datos de prueba): informe de enero a agosto en Excel 1.7 s y en PDF 2.9 s; acumulado anual en PDF 7.2 s. Lejos de los 100 s de Cloudflare.

@@ -1,6 +1,6 @@
 # SPEC 83 — Despliegue con Docker en DigitalOcean
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Historia:** ninguna (fase de despliegue, plan del equipo del 2026-12-05)
 > **Origen:** correccion
 > **Depende de:** SPEC 20, SPEC 27 y SPEC 29
@@ -172,7 +172,7 @@ mongo:
 - Lleva `--single-transaction --set-gtid-purged=OFF --no-tablespaces --routines --triggers --databases vacunacion_ddriss`, y `sed` quita los `DEFINER=` antes de cargar con `docker compose exec -T mysql mysql`.
 - Mongo: `mongodump --db vacunacion_config --archive --gzip`, cargado con `mongorestore --archive --gzip --drop`.
 - Antes de escribir muestra el destino y pide escribir `copiar` para seguir, porque reemplaza los datos del destino. Al origen solo lo lee.
-- Al final imprime los conteos de `usuario`, `reporte` y `bitacora`, y de `esquemas_captura`.
+- Al final imprime los conteos de `usuario`, `reporte_produccion` y `bitacora`, y de `esquemas_captura`.
 
 ### Archivos que aparecen o cambian
 
@@ -219,7 +219,7 @@ Antes de empezar: Docker Desktop encendido, y Apache de XAMPP apagado si ocupa e
      - `docker compose up -d --build` deja los cuatro servicios arriba y `mysql` y `mongo` sanos;
      - `rs.status()` muestra `rs0` con un primario;
      - `app_backend` existe en MySQL con los cinco permisos sobre `vacunacion_ddriss` y en Mongo con `readWrite`;
-     - `backend` queda no sano (las bases están vacías) y `git status` no muestra `.env` ni `certs/`.
+     - `backend` queda sano aunque las bases estén vacías (`/salud` solo hace `SELECT 1` y `ping`; los errores de tablas inexistentes salen en sus logs) y `git status` no muestra `.env` ni `certs/`.
 
 5. **Copia de los datos de prueba (con autorización de Chris).**
    - `despliegue/copiar_datos_prueba.sh`. Chris lo corre o autoriza correrlo contra los contenedores locales.

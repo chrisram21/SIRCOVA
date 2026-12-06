@@ -28,5 +28,5 @@ No nace de una historia: corrige o mejora algo ya hecho (documentos de correccio
   - HU-45
 - [[SPEC 80]] — Corrección HU-21 Tabla de municipios en la tarjeta B de la captura · *Implementado*
   - HU-21
-- [[SPEC 83]] — Despliegue con Docker en DigitalOcean · *Aprobado*
+- [[SPEC 83]] — Despliegue con Docker en DigitalOcean · *Implementado*
   - ninguna (fase de despliegue, plan del equipo del 2026-12-05)

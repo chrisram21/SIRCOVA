@@ -2,7 +2,7 @@
 numero: 83
 titulo: "Despliegue con Docker en DigitalOcean"
 modulo: "Plataforma"
-estado: "Aprobado"
+estado: "Implementado"
 origen: "Corrección"
 historias: []
 archivo: "specs/plataforma/83-despliegue-docker.md"
@@ -15,7 +15,7 @@ tags: ["spec", "modulo/plataforma", "origen/correccion"]
 
 - **Spec completo:** [[specs/plataforma/83-despliegue-docker|abrir el spec]]
 - **Módulo:** [[Módulo Plataforma]]
-- **Estado:** Aprobado
+- **Estado:** Implementado
 - **Origen:** [[Origen - Corrección]]
 - **Texto del encabezado:** ninguna (fase de despliegue, plan del equipo del 2026-12-05)
 

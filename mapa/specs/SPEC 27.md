@@ -32,7 +32,7 @@ tags: ["spec", "modulo/acceso-y-seguridad", "origen/ajuste"]
 
 - [[SPEC 28]] — Sesiones en el frontend · *Implementado*
 - [[SPEC 29]] — Node.js 24 y cuerpos comprimidos (hotfix de seguridad) · *Implementado*
-- [[SPEC 83]] — Despliegue con Docker en DigitalOcean · *Aprobado*
+- [[SPEC 83]] — Despliegue con Docker en DigitalOcean · *Implementado*
 
 ## Documentos relacionados
 
