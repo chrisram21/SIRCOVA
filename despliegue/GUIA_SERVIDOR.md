@@ -127,7 +127,7 @@ ORIGEN_MYSQL_HOST=<host de Aiven> ORIGEN_MYSQL_PUERTO=<puerto> ORIGEN_MYSQL_USUA
 El script muestra el origen y el destino, pide escribir `copiar` y después la contraseña de Aiven y la URI de Atlas, sin mostrarlas. Al final imprime los conteos de `usuario`, `reporte_produccion`, `bitacora` y `esquemas_captura`, que deben coincidir con los de Aiven y Atlas. Después:
 
 - borrar el certificado: `rm certs/aiven-ca.pem`;
-- **cambiar la contraseña de prueba (`Prueba#2026`) de las cuentas que se usarán en la demostración**, porque el sitio es público.
+- **cambiar la contraseña de prueba de las cuentas que se usarán en la demostración** (la del `03`, que está en el repositorio público), porque el sitio es público.
 
 ### Base limpia: primer usuario
 
