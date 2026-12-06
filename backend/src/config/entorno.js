@@ -7,7 +7,6 @@ const obligatorias = [
   'MYSQL_USER',
   'MYSQL_PASSWORD',
   'MYSQL_DATABASE',
-  'MYSQL_SSL_CA',
   'MONGO_URI',
   'MONGO_DB',
   'CORS_ORIGEN',
@@ -47,8 +46,9 @@ export default {
     usuario: process.env.MYSQL_USER,
     contrasena: process.env.MYSQL_PASSWORD,
     baseDatos: process.env.MYSQL_DATABASE,
-    // Relativa a backend/, para que no dependa de la carpeta desde donde se arranca.
-    rutaCertificado: path.resolve(raizBackend, process.env.MYSQL_SSL_CA),
+    // Relativa a backend/, para que no dependa de la carpeta desde donde se arranca. Vacía (MySQL en la red
+    // interna de Docker): sin SSL.
+    rutaCertificado: process.env.MYSQL_SSL_CA ? path.resolve(raizBackend, process.env.MYSQL_SSL_CA) : null,
   },
   mongo: {
     uri: process.env.MONGO_URI,
