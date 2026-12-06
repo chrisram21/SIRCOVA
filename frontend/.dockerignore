@@ -1,0 +1,7 @@
+node_modules
+dist
+# Sin esto, Vite leería .env.local y las credenciales de acceso rápido quedarían en el JavaScript público.
+.env*
+CLAUDE.md
+Dockerfile
+.dockerignore
