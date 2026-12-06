@@ -308,6 +308,7 @@ Antes de empezar: Docker Desktop encendido, y Apache de XAMPP apagado si ocupa e
 - **Sí:** límite de logs de 10 MB × 3 archivos por servicio (revisión con otro agente, aceptada). **No:** dejar el valor por defecto de Docker, que no tiene límite.
 - **Sí:** contraseñas del origen con `read -s` en `copiar_datos_prueba.sh` (revisión con otro agente, aceptada). **No:** variables de entorno o argumentos, que quedan en el historial del servidor.
 - **Sí:** respaldos copiados fuera del servidor cada semana y *snapshot* antes de cada actualización grande (revisión con otro agente, aceptada). Un respaldo que solo existe en el Droplet se pierde con él.
+- **Sí:** `respaldos/` en `.gitignore` (ajuste al implementar, decisión de Chris): `respaldar.sh` los deja en `/opt/sircova/respaldos/`, dentro del clon del repo público, y traen los datos del personal. **No:** guardarlos fuera del clon, que obliga a cambiar el script, la guía y el `cron`.
 - **Sí:** origen `correccion` (decisión de Chris). No hay historia de usuario de despliegue.
 - **No:** `reiniciar_datos.sh` (§7 del contexto): borraría todo y no debe existir en el servidor.
 
