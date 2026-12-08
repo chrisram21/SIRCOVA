@@ -149,17 +149,11 @@ export default function PaginaLogin() {
         <div aria-hidden="true" className="absolute inset-y-0 right-0 w-1 bg-linear-to-b from-transparent via-ring to-transparent" />
         <Logo className="animate-aparecer" />
         <div className="flex flex-col gap-8">
-          <div className="flex animate-aparecer flex-col gap-4 [animation-delay:120ms]">
-            {/* No es un encabezado: el h1 de la página es «Iniciar sesión», que también se ve en pantallas angostas. */}
-            <p className="text-4xl leading-[1.15] font-bold tracking-tight text-balance xl:text-[42px]">
-              Producción de vacunación del departamento de San Marcos,{' '}
-              <span className="texto-degradado">en un solo lugar.</span>
-            </p>
-            <p className="max-w-[46ch] text-[17px] leading-relaxed text-primary-foreground/80">
-              Registro mensual por establecimiento, revisión y cierre de periodos, e indicadores de cobertura para los
-              30 municipios.
-            </p>
-          </div>
+          {/* No es un encabezado: el h1 de la página es «Iniciar sesión», que también se ve en pantallas angostas. */}
+          <p className="animate-aparecer text-4xl leading-[1.15] font-bold tracking-tight text-balance [animation-delay:120ms] xl:text-[42px]">
+            Producción de vacunación del departamento de San Marcos,{' '}
+            <span className="texto-degradado">en un solo lugar.</span>
+          </p>
           <ul className="escalonado grid max-w-[480px] gap-3 [--retraso:250ms]">
             {FUNCIONES.map(({ icono: Icono, titulo, texto }) => (
               <li
